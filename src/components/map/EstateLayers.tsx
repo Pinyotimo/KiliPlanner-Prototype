@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { GeoJSON, Marker, Polygon, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import { DoorOpen, Maximize } from "lucide-react";
@@ -102,11 +102,23 @@ export function FitEstateButton() {
     <button
       type="button"
       onClick={() => map.fitBounds(NYAYO_EXTENT, { padding: [24, 24] })}
-      className="leaflet-control flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card/95 px-2.5 text-[11px] font-semibold text-foreground shadow-lifted backdrop-blur-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+      className="leaflet-control map-chrome flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card/95 px-2.5 text-[11px] font-semibold text-foreground shadow-lifted backdrop-blur-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
       title="Show the whole estate"
     >
       <Maximize className="h-3.5 w-3.5" aria-hidden="true" />
       Whole estate
     </button>
   );
+}
+
+/** Frame the whole estate once, when the map first opens. */
+export function FitEstateOnLoad({ skip = false }: { skip?: boolean }) {
+  const map = useMap();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || skip) return;
+    done.current = true;
+    map.fitBounds(NYAYO_EXTENT, { padding: [16, 16] });
+  }, [map, skip]);
+  return null;
 }

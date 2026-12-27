@@ -18,7 +18,7 @@ import { MapLegend } from "./map/MapLegend";
 import { MapBasemapSwitch, BASEMAPS, type BasemapId } from "./map/MapBasemapSwitch";
 import { MapNotice } from "./map/MapNotice";
 import { MapScale } from "./map/MapScale";
-import { EstateBoundary, EstateGates, FitEstateButton } from "./map/EstateLayers";
+import { EstateBoundary, EstateGates, FitEstateButton, FitEstateOnLoad } from "./map/EstateLayers";
 
 interface MapViewProps {
   issues: Issue[];
@@ -177,6 +177,7 @@ export default function MapView({
             />
           )}
 
+          <FitEstateOnLoad skip={Boolean(selectedIssueId)} />
           <FocusIssue issue={issues.find((i) => i.id === selectedIssueId)} />
           <MapSizeObserver />
           <MapScale />

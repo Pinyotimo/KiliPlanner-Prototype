@@ -84,7 +84,7 @@ export function MapBasemapSwitch({ value, onChange }: MapBasemapSwitchProps) {
     <div
       role="group"
       aria-label="Base map"
-      className="leaflet-control flex overflow-hidden rounded-lg border border-border bg-card/95 shadow-lifted backdrop-blur-sm"
+      className="leaflet-control map-chrome flex overflow-hidden rounded-lg border border-border bg-card/95 shadow-lifted backdrop-blur-sm"
     >
       {BASEMAPS.map((map) => (
         <button

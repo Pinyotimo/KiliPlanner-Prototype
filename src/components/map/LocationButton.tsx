@@ -63,7 +63,7 @@ export function LocationButton({
   }, [map, onLocationFound, onError]);
 
   return (
-    <div className="leaflet-control overflow-hidden rounded-lg border border-border bg-card/95 shadow-lifted backdrop-blur-sm">
+    <div className="leaflet-control map-chrome overflow-hidden rounded-lg border border-border bg-card/95 shadow-lifted backdrop-blur-sm">
       <button
         type="button"
         onClick={handleLocate}

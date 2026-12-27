@@ -1,16 +1,33 @@
 import { useState, useEffect, useCallback } from "react";
-import { supabase } from "../../../lib/supabaseClient";
+import { isSupabaseConfigured, supabase } from "../../../lib/supabaseClient";
+import { SAMPLE_ISSUES } from "../../../data/sampleIssues";
+import { isInsideEstate } from "../../../lib/estate";
 import type { Issue, IssueCategory, IssueStatus } from "../../../types/issue";
 import { deleteIssue as deleteIssueRecord } from "../lib/deleteIssue";
 import { editIssue } from "../lib/editIssue";
 
 interface UseIssuesOptions {
   realtimeEnabled?: boolean;
+  /**
+   * Keep reports whose pin is outside the estate. Residents never see them;
+   * the planner console does, flagged, so old or stray records can be
+   * cleaned up rather than silently disappearing.
+   */
+  includeOutsideEstate?: boolean;
 }
 
-const CACHE_KEY = "kiliplanner_issues_cache";
+/** Where the reports on screen came from. */
+export type IssueDataSource = "live" | "cache" | "sample";
 
-export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
+const CACHE_KEY = "kiliplanner_nyayo_issues_cache";
+const forceSample = () =>
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("demo") === "1";
+
+export function useIssues({
+  realtimeEnabled = true,
+  includeOutsideEstate = false,
+}: UseIssuesOptions = {}) {
   // 1. Initialize state from LocalStorage for instant rendering
   const [issues, setIssues] = useState<Issue[]>(() => {
     try {
@@ -30,6 +47,9 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
     return !localStorage.getItem(CACHE_KEY);
   });
   const [error, setError] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState<IssueDataSource>(() =>
+    localStorage.getItem(CACHE_KEY) ? "cache" : "live",
+  );
 
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
   const [realtimeVersion, setRealtimeVersion] = useState<number>(0);
@@ -40,13 +60,22 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
 
   // 3. Keep cache continuously in sync with any state changes
   useEffect(() => {
-    if (issues.length > 0) {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(issues));
+    // Never save sample reports as if they were the estate's records.
+    const real = issues.filter((issue) => !String(issue.id).startsWith("sample-"));
+    if (real.length > 0) {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(real));
     }
   }, [issues]);
 
   const fetchIssues = useCallback(async () => {
     setError(null);
+
+    if (!isSupabaseConfigured || forceSample()) {
+      setIssues(SAMPLE_ISSUES);
+      setDataSource("sample");
+      setLoading(false);
+      return;
+    }
 
     const { data, error: supabaseError } = await supabase
       .from("issues")
@@ -56,12 +85,23 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
     if (supabaseError) {
       console.error("Error fetching issues:", supabaseError);
       setError(
-        "We could not load infrastructure reports. Please check your connection and try again.",
+        "We could not reach the live reports, so you are seeing the last saved copy or sample reports.",
       );
+      // Keep a real saved copy if there is one; otherwise show labelled samples.
+      setIssues((current) => {
+        const real = current.filter((issue) => !String(issue.id).startsWith("sample-"));
+        if (real.length > 0) {
+          setDataSource("cache");
+          return real;
+        }
+        setDataSource("sample");
+        return SAMPLE_ISSUES;
+      });
     } else if (data) {
       setIssues(data as Issue[]);
       localStorage.setItem(CACHE_KEY, JSON.stringify(data)); // Force cache update
       setLastUpdatedAt(new Date().toISOString());
+      setDataSource("live");
     }
 
     setLoading(false); // Clear loading state silently
@@ -85,7 +125,7 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
 
     window.addEventListener("planner-issue-updated", handleLocalIssueUpdate);
 
-    if (!realtimeEnabled) {
+    if (!realtimeEnabled || !isSupabaseConfigured || forceSample()) {
       setRealtimeStatus("offline");
       return () => {
         window.removeEventListener("planner-issue-updated", handleLocalIssueUpdate);
@@ -157,14 +197,14 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
   }, [realtimeEnabled]);
 
   const updateIssue = async (issueId: string, updates: Partial<Issue>) => {
-    await editIssue(issueId, updates);
+    if (!issueId.startsWith("sample-")) await editIssue(issueId, updates);
     setIssues((current) =>
       current.map((item) => (item.id === issueId ? { ...item, ...updates } : item)),
     );
   };
 
   const deleteIssue = async (issueId: string) => {
-    await deleteIssueRecord(issueId);
+    if (!issueId.startsWith("sample-")) await deleteIssueRecord(issueId);
     setIssues((current) => current.filter((item) => item.id !== issueId));
   };
 
@@ -174,7 +214,12 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
     window.setTimeout(() => setRefreshing(false), 500);
   }, []);
 
-  const filteredIssues = issues.filter((issue) => {
+  const scopedIssues = includeOutsideEstate
+    ? issues
+    : issues.filter(isInsideEstate);
+  const outsideEstateCount = issues.length - issues.filter(isInsideEstate).length;
+
+  const filteredIssues = scopedIssues.filter((issue) => {
     const matchesCategory = selectedCategory === "all" || issue.category === selectedCategory;
     const matchesStatus = selectedStatus === "all" || issue.status === selectedStatus;
     return matchesCategory && matchesStatus;
@@ -182,7 +227,9 @@ export function useIssues({ realtimeEnabled = true }: UseIssuesOptions = {}) {
 
   return {
     issues: filteredIssues,
-    allIssues: issues,
+    allIssues: scopedIssues,
+    outsideEstateCount,
+    dataSource,
     loading,
     error,
     realtimeStatus,

@@ -4,18 +4,22 @@ import Navbar from "./features/resident/components/Navbar";
 import Sidebar, { NavTab } from "./features/resident/components/Sidebar";
 import ReportForm from "./features/resident/components/ReportForm";
 import FilterBar from "./features/resident/components/FilterBar";
-import IssueFeed from "./features/resident/components/IssueFeed";
+import IssueFeed, { feedTotals, type FeedScope } from "./features/resident/components/IssueFeed";
+import MobileTabBar from "./features/resident/components/MobileTabBar";
 import StatsPanel from "./features/resident/components/StatsPanel";
 import ResidentNotifications from "./features/resident/components/ResidentNotifications";
 import AboutSection from "./features/resident/components/AboutSection";
 import { Button } from "./components/ui/button";
 import PageSkeleton from "./components/PageSkeleton";
 import { useIssues } from "./features/resident/hooks/useIssues";
-import { MapPin } from "lucide-react";
+import { FlaskConical, MapPin, WifiOff } from "lucide-react";
 import PlannerConsole from "./admin/pages/PlannerConsole";
 import LandingPage from "./landing/LandingPage";
 import { OfficialDashboard } from "./officials/pages/OfficialDashboard";
 import type { Issue } from "./types/issue";
+import LoginPage from "./auth/LoginPage";
+import { RequireRole } from "./auth/RequireRole";
+import { useAuth } from "./auth/AuthProvider";
 import {
   getResidentNotificationIds,
   setResidentNotificationIds,
@@ -27,7 +31,8 @@ import {
   subscribeToNearbyAlerts,
 } from "./lib/geoFenceNotifications";
 
-type ViewMode = "feed" | "map" | "analytics" | "notifications" | "about";
+type ViewMode = "feed" | "mine" | "map" | "analytics" | "notifications" | "about";
+const MY_ISSUES_KEY = "kili_my_issue_ids";
 type PendingPoint = { lat: number; lng: number };
 const RESIDENT_NOTIFICATIONS_KEY = "kiliplanner-resident-notifications-enabled";
 
@@ -39,17 +44,33 @@ export default function App() {
     return <LandingPage />;
   }
 
+  if (path === "/login") {
+    return <LoginPage />;
+  }
+
   if (path.startsWith("/planner")) {
-    return <PlannerConsole />;
+    return (
+      <RequireRole roles={["admin"]}>
+        <PlannerConsole />
+      </RequireRole>
+    );
   }
 
   if (path.startsWith("/officials")) {
     return (
-      <OfficialDashboard officialId="a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" />
+      <RequireRole roles={["official", "admin"]}>
+        <OfficialsRoute />
+      </RequireRole>
     );
   }
 
   return <ResidentApp />;
+}
+
+/** The officials desk works on the signed-in official's own assignments. */
+function OfficialsRoute() {
+  const { user } = useAuth();
+  return <OfficialDashboard officialId={user?.id ?? ""} />;
 }
 
 function ResidentApp() {
@@ -66,9 +87,14 @@ function ResidentApp() {
     updateIssue,
     deleteIssue,
     refresh,
+    dataSource,
   } = useIssues();
+  const { user } = useAuth();
 
-  const [viewMode, setViewMode] = useState<ViewMode>("feed");
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    new URLSearchParams(window.location.search).get("view") === "mine" ? "mine" : "feed",
+  );
+  const [mapFocusId, setMapFocusId] = useState<string | undefined>(undefined);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingPoint, setPendingPoint] = useState<PendingPoint | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
@@ -147,6 +173,19 @@ function ResidentApp() {
     ["UNVERIFIED", "UNDER_REVIEW", "CORROBORATED", "VERIFIED"].includes(i.status),
   ).length;
   const resolvedCount = allIssues.filter((i) => i.status === "RESOLVED").length;
+
+  const myIssueIds = new Set<string>(
+    JSON.parse(localStorage.getItem(MY_ISSUES_KEY) || "[]"),
+  );
+  const isMine = (issue: Issue) =>
+    myIssueIds.has(String(issue.id)) || Boolean(user && issue.user_id === user.id);
+  const scope: FeedScope = viewMode === "mine" ? "mine" : "all";
+
+  function handleShowOnMap(issue: Issue) {
+    setFocusedIssueId(null);
+    setMapFocusId(String(issue.id));
+    setViewMode("map");
+  }
 
   function handleStartReporting() {
     setFocusedIssueId(null);
@@ -245,7 +284,17 @@ function ResidentApp() {
     ? focusedIssue
       ? [focusedIssue]
       : []
-    : issues;
+    : scope === "mine"
+      ? issues.filter(isMine)
+      : issues;
+  const filterBar = (
+    <FilterBar
+      selectedCategory={selectedCategory}
+      onCategoryChange={setSelectedCategory}
+      selectedStatus={selectedStatus}
+      onStatusChange={setSelectedStatus}
+    />
+  );
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
@@ -264,23 +313,28 @@ function ResidentApp() {
           onSelectTab={handleTabSelect}
           openCount={openCount}
           resolvedCount={resolvedCount}
+          showingSample={dataSource === "sample"}
         />
 
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
-          {((viewMode === "feed" && !focusedIssueId) || viewMode === "map") && (
-            <div className="sticky top-0 z-30 flex justify-center border-b border-border bg-card/85 p-3 backdrop-blur-xl">
-              <FilterBar
-                selectedCategory={selectedCategory}
-                onCategoryChange={setSelectedCategory}
-                selectedStatus={selectedStatus}
-                onStatusChange={setSelectedStatus}
-              />
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto pb-20 md:pb-0">
+          {dataSource === "sample" && (
+            <div role="status" className="flex items-center justify-center gap-2 border-b border-warning/40 bg-warning/15 px-3 py-2 text-center text-xs font-medium text-foreground">
+              <FlaskConical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                These are sample reports, not real ones. The live database could not be reached.
+              </span>
+              <button type="button" onClick={refresh} className="ml-1 font-semibold underline underline-offset-2">
+                Try again
+              </button>
             </div>
           )}
-
-          {error && (
-            <div className="border-b border-destructive/25 bg-destructive/10 p-3 text-center text-xs text-destructive">
-              {error}
+          {dataSource === "cache" && error && (
+            <div role="status" className="flex items-center justify-center gap-2 border-b border-border bg-muted px-3 py-2 text-center text-xs text-muted-foreground">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>You are offline or the server is busy. Showing the last saved reports.</span>
+              <button type="button" onClick={refresh} className="ml-1 font-semibold text-foreground underline underline-offset-2">
+                Try again
+              </button>
             </div>
           )}
 
@@ -288,8 +342,8 @@ function ResidentApp() {
             <PageSkeleton variant="resident" onRetry={refresh} />
           ) : (
             <>
-              {viewMode === "feed" && (
-                <div className="flex-1 py-4">
+              {(viewMode === "feed" || viewMode === "mine") && (
+                <div className="flex-1">
                   <IssueFeed
                     issues={feedIssues}
                     onReportClick={handleStartReporting}
@@ -298,12 +352,18 @@ function ResidentApp() {
                     onShowAllReports={handleShowAllReports}
                     onUpdateIssue={handleUpdateIssue}
                     onDeleteIssue={handleDeleteIssue}
+                    onShowOnMap={handleShowOnMap}
+                    filters={filterBar}
+                    scope={scope}
+                    onScopeChange={(next) => setViewMode(next === "mine" ? "mine" : "feed")}
+                    totals={feedTotals(allIssues)}
                   />
                 </div>
               )}
 
               {viewMode === "map" && (
-                <div className="relative min-h-125 w-full flex-1">
+                <div className="relative flex min-h-[calc(100dvh-9rem)] w-full flex-1 flex-col gap-2 p-2 sm:p-3 md:min-h-125">
+                  <div className="shrink-0">{filterBar}</div>
                   {isSelectingLocation && !pendingPoint && (
                     <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 animate-fade-in items-center gap-1.5 rounded-full border border-primary/25 bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-lifted">
                       <MapPin className="h-4 w-4" />
@@ -314,6 +374,7 @@ function ResidentApp() {
                   )}
                   <MapView
                     issues={issues}
+                    selectedIssueId={mapFocusId}
                     onValidClick={handleValidClick}
                     onIssueSelect={(issue) =>
                       handleAnalyticsDetailClick(String(issue.id))
@@ -356,7 +417,7 @@ function ResidentApp() {
               )}
 
               {justSubmitted && (
-                <div className="fixed bottom-6 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 rounded-xl border border-primary/30 bg-card p-4 text-card-foreground shadow-floating">
+                <div className="fixed bottom-24 left-1/2 z-50 w-[min(92vw,28rem)] md:bottom-6 -translate-x-1/2 rounded-xl border border-primary/30 bg-card p-4 text-card-foreground shadow-floating">
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-success/15 text-sm text-success">
                       ✓
@@ -370,9 +431,9 @@ function ResidentApp() {
                         UNVERIFIED
                       </p>
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        Your report is now on the map. If you gave a name or
-                        email, it went to the ward office so an officer can
-                        follow up - it is not shown on the public map or feed.
+                        Your report is now on the estate map. If you gave a name
+                        or email, only estate officials can see it so they can
+                        follow up. It is not shown on the public map or feed.
                         The report can be corroborated by other residents and
                         reviewed by authorized planners.
                       </p>
@@ -407,6 +468,13 @@ function ResidentApp() {
           )}
         </main>
       </div>
+
+      <MobileTabBar
+        activeTab={viewMode as NavTab}
+        onSelectTab={handleTabSelect}
+        onReportClick={handleStartReporting}
+        unreadCount={notificationsEnabled ? residentNotificationIds.length : 0}
+      />
     </div>
   );
 }

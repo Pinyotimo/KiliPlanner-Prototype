@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { isInsideEstate } from "@/lib/estate";
 import {
   ShieldAlert,
   Layers,
@@ -55,7 +56,7 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
   const fetchIssues = async () => {
     setLoading(true);
     try {
-      const data = await getAssignedIssues(officialId);
+      const data = (await getAssignedIssues(officialId)).filter(isInsideEstate);
       if (data && data.length > 0) {
         setIssues(data as OfficialIssue[]);
       } else {
@@ -64,7 +65,7 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
           .select("*")
           .order("created_at", { ascending: false });
         if (!error && allData) {
-          setIssues(allData as OfficialIssue[]);
+          setIssues((allData as OfficialIssue[]).filter(isInsideEstate));
         }
       }
     } catch (err) {

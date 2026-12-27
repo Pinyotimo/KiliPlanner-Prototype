@@ -15,7 +15,6 @@ import AdminStatus from "./AdminStatus";
 import { useIssues } from "../../features/resident/hooks/useIssues";
 import { getPlannerSettings } from "../lib/plannerSettings";
 import { canonicalStatusFilter, type PlannerStatusFilter } from "../lib/plannerStatus";
-import PlannerLogin from "./PlannerLogin";
 import PageSkeleton from "../../components/PageSkeleton";
 import {
   getPlannerNotificationIds,
@@ -57,7 +56,12 @@ export default function PlannerConsole() {
         Checking planner access...
       </div>
     );
-  if (!session || authState.state !== "ADMIN") return <PlannerLogin />;
+  // The route is wrapped in <RequireRole roles={["admin"]}> in App.tsx; this
+  // second check keeps the console closed if it is ever mounted elsewhere.
+  if (!session || authState.state !== "ADMIN") {
+    window.location.replace("/login?next=%2Fplanner");
+    return null;
+  }
 
   return (
     <AuthenticatedPlannerConsole pathname={pathname} search={search} />

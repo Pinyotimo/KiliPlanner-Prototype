@@ -391,7 +391,7 @@
    --------------------------------------------------------------------- */
 
 .leaflet-bar,
-.leaflet-control {
+.leaflet-control:not(.map-chrome) {
   border: none;
   background: transparent;
   box-shadow: none;
