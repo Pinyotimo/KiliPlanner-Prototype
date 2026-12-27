@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  MapContainer,
-  TileLayer,
-  GeoJSON,
-  Marker,
-  Popup,
-} from "react-leaflet";
-import L from "leaflet";
+import { MapContainer, TileLayer } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import { Info, MapPin, MousePointerClick } from "lucide-react";
 
-import { nyayoEstateBoundary, NYAYO_CENTER, NYAYO_DEFAULT_ZOOM } from "../data/nyayoEstateBoundary";
-import { NYAYO_GATES } from "../data/nyayoLandmarks";
+import { NYAYO_CENTER, NYAYO_DEFAULT_ZOOM, NYAYO_EXTENT } from "../data/nyayoEstateBoundary";
 import { isInsideNyayoEstate } from "../lib/boundaryCheck";
 import { isShownOnMap, type Issue } from "../types/issue";
 import { useTheme } from "@/theme/ThemeProvider";
 import { cn } from "@/lib/utils";
-import { Badge } from "./ui/badge";
 
 import { InteractionHandler } from "./map/InteractionHandler";
 import { DraftMarker } from "./map/DraftMarker";
@@ -27,6 +18,7 @@ import { MapLegend } from "./map/MapLegend";
 import { MapBasemapSwitch, BASEMAPS, type BasemapId } from "./map/MapBasemapSwitch";
 import { MapNotice } from "./map/MapNotice";
 import { MapScale } from "./map/MapScale";
+import { EstateBoundary, EstateGates, FitEstateButton } from "./map/EstateLayers";
 
 interface MapViewProps {
   issues: Issue[];
@@ -46,9 +38,10 @@ interface MapViewProps {
   className?: string;
 }
 
+// Keep the estate in view with a margin of about a kilometre around it.
 const NYAYO_BOUNDS: LatLngBoundsExpression = [
-  [-1.322, 36.895],
-  [-1.3, 36.925],
+  [NYAYO_EXTENT[0][0] - 0.01, NYAYO_EXTENT[0][1] - 0.01],
+  [NYAYO_EXTENT[1][0] + 0.01, NYAYO_EXTENT[1][1] + 0.01],
 ];
 
 export default function MapView({
@@ -131,6 +124,7 @@ export default function MapView({
           center={NYAYO_CENTER}
           zoom={NYAYO_DEFAULT_ZOOM}
           minZoom={14}
+          maxZoom={19}
           maxBounds={NYAYO_BOUNDS}
           maxBoundsViscosity={1.0}
           className="z-0 h-full w-full bg-background"
@@ -143,62 +137,18 @@ export default function MapView({
             maxZoom={active.maxZoom}
           />
 
-          {/* The estate boundary, labelled - a reader should never have to
-              guess which area the map is showing them. */}
-          <GeoJSON
-            data={nyayoEstateBoundary}
-            style={{
-              color: "var(--primary)",
-              weight: 2,
-              fillColor: "var(--primary)",
-              fillOpacity: 0.1,
-            }}
-            onEachFeature={(feature, layer) => {
-              layer.bindTooltip("Nyayo Estate", {
-                permanent: true,
-                direction: "center",
-                className: "map-boundary-label",
-              });
-            }}
-          />
-
-          {/* Access gate markers */}
-          {NYAYO_GATES.map((gate) => (
-            <Marker
-              key={gate.id}
-              position={gate.position}
-              icon={L.divIcon({
-                className: "bg-transparent border-none",
-                html: `
-                  <div class="flex items-center gap-1 rounded-md border border-black/30 bg-[#b45309] px-2 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap cursor-pointer transition-transform hover:scale-105 hover:bg-[#92400e]">
-                    🚪 <span>${gate.name}</span>
-                  </div>
-                `,
-                iconSize: [85, 22],
-                iconAnchor: [42, 11],
-              })}
-            >
-              <Popup className="custom-popup">
-                <div className="min-w-[180px] space-y-1.5 bg-card p-1 text-xs text-card-foreground">
-                  <div className="flex items-center justify-between border-b border-border pb-1">
-                    <p className="font-bold text-foreground">🚪 {gate.name}</p>
-                    <Badge
-                      variant="outline"
-                      className="border-amber-600/40 bg-amber-600/10 text-[9px] text-amber-700 dark:text-amber-400"
-                    >
-                      Access Gate
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] leading-snug text-muted-foreground">
-                    {gate.description}
-                  </p>
-                  <span className="inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">
-                    <strong>Serves:</strong> {gate.phasesServed}
-                  </span>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+          {/* The estate boundary from OpenStreetMap, with the outside
+              shaded so the covered area reads on every base map. */}
+          <EstateBoundary />
+          {active.overlayUrl && (
+            <TileLayer
+              key={`${active.id}-labels`}
+              url={active.overlayUrl}
+              maxNativeZoom={active.maxNativeZoom}
+              maxZoom={active.maxZoom}
+            />
+          )}
+          <EstateGates />
 
           {/* Active community issues */}
           {shown.map((issue) => (
@@ -243,6 +193,7 @@ export default function MapView({
               }
             />
             <MapBasemapSwitch value={basemap} onChange={handleBasemapChange} />
+            <FitEstateButton />
           </div>
         </MapContainer>
 

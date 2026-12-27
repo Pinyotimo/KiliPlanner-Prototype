@@ -1,74 +1,59 @@
-export interface EstateGate {
-  id: string;
-  name: string;
+/**
+ * Named places on the Nyayo Estate map.
+ *
+ * Only what is actually mapped is listed here. The gates come from the
+ * estate wall in OpenStreetMap (see nyayoEstateBoundary.ts for the source
+ * and licence). Earlier drafts of this file carried hand-drawn "zones" and
+ * a "Gate C" that no open dataset confirms; they were removed rather than
+ * shown to residents as fact. Add a landmark only with a source for it.
+ */
+import {
+  NYAYO_GATES as MAPPED_GATES,
+  type MappedGate,
+} from "./nyayoEstateBoundary";
+
+export interface EstateGate extends MappedGate {
   description: string;
-  phasesServed: string;
-  position: [number, number]; // [Latitude, Longitude] for Leaflet
 }
 
-export interface EstateZone {
-  id: string;
-  name: string;
-  courts: string;
-  coordinates: [number, number][]; // Polygon array [Lng, Lat] for GeoJSON
+export const NYAYO_GATES: EstateGate[] = MAPPED_GATES.map((gate) => ({
+  ...gate,
+  description: `Gate on the estate wall, mapped in OpenStreetMap (node ${gate.osmNode}).`,
+}));
+
+/** Distance in metres between two [lat, lng] points. */
+export function metresBetween(
+  a: [number, number],
+  b: [number, number],
+): number {
+  const R = 6371008.8;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b[0] - a[0]);
+  const dLng = toRad(b[1] - a[1]);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// 1. Access Gates Data
-export const NYAYO_GATES: EstateGate[] = [
-  {
-    id: "gate-a",
-    name: "Gate A",
-    description: "Off Fedha Rd / Fahari Rd junction, opposite police quarters",
-    phasesServed: "Phases 1 & 2 (Courts 1–288)",
-    position: [-1.3055, 36.9020],
-  },
-  {
-    id: "gate-b",
-    name: "Gate B",
-    description: "Residential connection toward Outering Rd / Fedha side",
-    phasesServed: "Phases 1 & 2",
-    position: [-1.3063, 36.9034],
-  },
-  {
-    id: "gate-c",
-    name: "Gate C",
-    description: "Intermediate access boundary gate",
-    phasesServed: "Central Estate Area",
-    position: [-1.308333, 36.909167],
-  },
-  {
-    id: "gate-d",
-    name: "Gate D (Main Gate)",
-    description: "Along North Airport Rd near Seasons Airport Hotel",
-    phasesServed: "Phases 3, 4 & 5 (Courts 289–719)",
-    position: [-1.3160, 36.9085],
-  },
-];
-
-// 2. Section / Zone Polygons
-export const NYAYO_ZONES: EstateZone[] = [
-  {
-    id: "phase-1-2",
-    name: "Western Hub (Phases 1 & 2)",
-    courts: "Courts 1 – 288",
-    coordinates: [
-      [36.9015, -1.3055],
-      [36.9070, -1.3055],
-      [36.9070, -1.3110],
-      [36.9015, -1.3110],
-      [36.9015, -1.3055],
-    ],
-  },
-  {
-    id: "phase-3-4-5",
-    name: "Eastern Hub (Phases 3, 4 & 5)",
-    courts: "Courts 289 – 719",
-    coordinates: [
-      [36.9070, -1.3055],
-      [36.9185, -1.3055],
-      [36.9185, -1.3140],
-      [36.9070, -1.3140],
-      [36.9070, -1.3055],
-    ],
-  },
-];
+/**
+ * The mapped gate closest to a point, and how far it is.
+ *
+ * Used to group reports for crews ("which gate do we go in by?") - a
+ * grouping anyone can check on the map, unlike invented zones.
+ */
+export function nearestGate(
+  lat: number,
+  lng: number,
+): { gate: EstateGate; metres: number } {
+  let best = NYAYO_GATES[0];
+  let bestDistance = Infinity;
+  for (const gate of NYAYO_GATES) {
+    const distance = metresBetween([lat, lng], gate.position);
+    if (distance < bestDistance) {
+      best = gate;
+      bestDistance = distance;
+    }
+  }
+  return { gate: best, metres: bestDistance };
+}

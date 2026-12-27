@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export type BasemapId = "street" | "satellite" | "dark";
+export type BasemapId = "street" | "satellite" | "hybrid" | "dark";
 
 export interface Basemap {
   id: BasemapId;
@@ -11,7 +11,12 @@ export interface Basemap {
   attribution: string;
   maxNativeZoom?: number;
   maxZoom?: number;
+  /** Optional transparent layer drawn on top, e.g. road and place labels. */
+  overlayUrl?: string;
 }
+
+const ESRI_IMAGERY_ATTRIBUTION =
+  "Imagery &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
 
 /**
  * The base maps.
@@ -25,16 +30,29 @@ export const BASEMAPS: Basemap[] = [
     id: "street",
     label: "Street",
     description: "Standard street map",
-    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxNativeZoom: 19,
+    maxZoom: 19,
   },
   {
     id: "satellite",
     label: "Satellite",
     description: "Aerial imagery",
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Tiles &copy; Esri",
+    attribution: ESRI_IMAGERY_ATTRIBUTION,
+    maxNativeZoom: 19,
+    maxZoom: 19,
+  },
+  {
+    id: "hybrid",
+    label: "Hybrid",
+    description: "Aerial imagery with road and place labels",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    overlayUrl:
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    attribution: `${ESRI_IMAGERY_ATTRIBUTION}; labels &copy; Esri`,
     maxNativeZoom: 19,
     maxZoom: 19,
   },
@@ -43,6 +61,7 @@ export const BASEMAPS: Basemap[] = [
     label: "Dark",
     description: "Dark street map",
     url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    maxZoom: 19,
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
   },

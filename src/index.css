@@ -527,3 +527,25 @@
 .recharts-surface:focus {
   outline: none;
 }
+
+/* Gate labels on the estate map (Leaflet divIcon). */
+.estate-gate-icon {
+  background: transparent;
+  border: none;
+}
+.estate-gate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  border-radius: 9999px;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  background: #b45309;
+  color: #fff;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}

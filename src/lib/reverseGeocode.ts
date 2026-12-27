@@ -172,7 +172,6 @@ async function fetchNominatimContext(
     const res = await fetch(url, {
       headers: {
         "Accept-Language": "en",
-        "User-Agent": "NyayoCommunityApp/1.0 (contact@nyayoestate.co.ke)",
       },
       signal: controller.signal,
     });
