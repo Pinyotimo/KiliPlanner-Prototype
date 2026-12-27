@@ -10,11 +10,11 @@ const PROBLEMS = [
   },
   {
     title: "Nobody owns the queue",
-    body: "Three estates report the same burst main, the ward counts it three times, and no single list shows the crew what is waiting.",
+    body: "Three neighbours report the same burst main, the office counts it three times, and no single list shows the crew what is waiting.",
   },
   {
     title: "A suggestion box sees last month",
-    body: "No timestamp, no location, no way to follow up &mdash; and no way for the resident to see the result either.",
+    body: "No timestamp, no location, no way to follow up, and no way for the resident to see the result either.",
   },
   {
     title: "A description is not evidence",
@@ -43,14 +43,14 @@ export function WhySection() {
               Why it exists
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              The ward already reports everything. It just never sees the same
+              The estate already reports everything. It just never sees the same
               picture twice.
             </h2>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
               KiliPlanner was built for the gap between a resident seeing a
               problem and a crew ever arriving at it. Everything the product
-              does &mdash; pinning, evidence, corroboration, the status track
-              &mdash; exists to close that one gap.
+              does, pinning, evidence, corroboration, the status track
+             , exists to close that one gap.
             </p>
           </Reveal>
 
@@ -200,7 +200,7 @@ function BeforeAfter() {
         </div>
 
         <p className="mt-4 text-xs font-medium text-muted-foreground">
-          One report, one place, one status &mdash; visible to everyone.
+          One report, one place, one status, visible to everyone.
         </p>
       </div>
 

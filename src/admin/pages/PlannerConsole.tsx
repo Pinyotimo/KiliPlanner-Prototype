@@ -89,6 +89,8 @@ function AuthenticatedPlannerConsole({
     error,
     refreshing,
     refresh,
+    dataSource,
+    outsideEstateCount,
   } = useIssues({ realtimeEnabled: settings.refreshBehavior === "realtime" });
   const [searchTerm, setSearchTerm] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
@@ -240,6 +242,22 @@ function AuthenticatedPlannerConsole({
         onNotificationsRead={markNotificationsRead}
         onNotificationRead={markNotificationRead}
       >
+        {(dataSource === "sample" || outsideEstateCount > 0) && (
+          <div role="status" className="mb-4 space-y-1 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+            {dataSource === "sample" && (
+              <p>
+                <strong>Sample data.</strong> The live database could not be reached, so these are example reports, not real ones.
+              </p>
+            )}
+            {outsideEstateCount > 0 && (
+              <p>
+                <strong>{outsideEstateCount} older {outsideEstateCount === 1 ? "report is" : "reports are"} outside Nyayo Estate</strong> (for
+                example from the earlier Kilimani pilot) and {outsideEstateCount === 1 ? "is" : "are"} hidden from every view. Review them in the
+                database before launch.
+              </p>
+            )}
+          </div>
+        )}
         {page}
       </AdminLayout>
       {notification && (

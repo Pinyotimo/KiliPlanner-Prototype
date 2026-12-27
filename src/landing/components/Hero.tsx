@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActionLink } from "./ActionLink";
-import { WardMapGraphic } from "../graphics/WardMapGraphic";
+import { EstateMapGraphic } from "../graphics/EstateMapGraphic";
+import { NYAYO_AREA_M2 } from "@/data/nyayoEstateBoundary";
 
 /** The verification pipeline, in the order a report moves through it. */
 const STAGES = [
@@ -80,9 +81,7 @@ export function Hero() {
             className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-soft backdrop-blur"
           >
             <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Kilimani Ward, Nairobi
-            <span className="h-1 w-1 rounded-full bg-border-strong" />
-            Live now
+            Nyayo Estate, Embakasi
           </motion.div>
 
           <motion.h1
@@ -91,9 +90,9 @@ export function Hero() {
             transition={{ duration: 0.6, delay: 0.06 }}
             className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl"
           >
-            One map for every broken pipe,
+            One map for every burst pipe,
             <br className="hidden sm:block" /> pothole and blocked
-            drain in the ward.
+            drain in Nyayo Estate.
           </motion.h1>
 
           <motion.p
@@ -102,11 +101,11 @@ export function Hero() {
             transition={{ duration: 0.6, delay: 0.12 }}
             className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
           >
-            KiliPlanner turns scattered complaints into a single, verified,
-            location-based record that residents, planners and officials all
-            work from. Reports are pinned to the map, checked against the ward
-            boundary, and carried through a status pipeline until they are
-            actually resolved.
+            KiliPlanner turns scattered complaints into one verified,
+            location-based record that residents, estate officials and
+            planners all work from. Reports are pinned inside the estate wall,
+            checked against the mapped boundary, and followed until they are
+            actually fixed.
           </motion.p>
 
           <motion.div
@@ -117,7 +116,7 @@ export function Hero() {
           >
             <ActionLink href="/app" size="lg" className="relative overflow-hidden">
               <span className="lp-sweep absolute inset-0 overflow-hidden" />
-              Open the live app
+              Open the estate map
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </ActionLink>
             <ActionLink href="#how" variant="outline" size="lg">
@@ -136,7 +135,7 @@ export function Hero() {
               { value: "12", label: "Issue categories" },
               { value: "6", label: "Pipeline statuses" },
               { value: "3", label: "Role-scoped views" },
-              { value: "1", label: "Area boundary" },
+              { value: `${Math.round(NYAYO_AREA_M2 / 10_000)} ha`, label: "Mapped estate area" },
             ].map((fact) => (
               <div key={fact.label}>
                 <dt className="sr-only">{fact.label}</dt>
@@ -161,7 +160,7 @@ export function Hero() {
             transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             className="relative rounded-2xl border border-border bg-card/70 p-2 shadow-floating backdrop-blur-xl"
           >
-            <WardMapGraphic className="h-auto w-full rounded-xl" />
+            <EstateMapGraphic className="h-auto w-full rounded-xl" />
 
             {/* A report card, as it appears in the feed. */}
             <motion.div

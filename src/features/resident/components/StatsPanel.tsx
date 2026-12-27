@@ -51,6 +51,7 @@ import {
 import { Badge } from "../../../components/ui/badge";
 import { useChartTokens } from "../../../lib/chartTheme";
 import { cn } from "@/lib/utils";
+import { GateBreakdownCard } from "@/components/GateBreakdown";
 
 interface StatsPanelProps {
   issues: Issue[];
@@ -597,6 +598,8 @@ export default function StatsPanel({
           </CardContent>
         </Card>
       </div>
+
+      <GateBreakdownCard issues={issues} />
 
       {/* ------------------------------------------- category performance */}
       <div className="space-y-3">

@@ -21,12 +21,12 @@ export function LandingFooter() {
                 KiliPlanner
               </span>
               <span className="mt-0.5 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-                Kilimani Ward
+                Nyayo Estate, Embakasi
               </span>
             </span>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            A civic infrastructure reporting platform for Kilimani Ward, built
+            A civic infrastructure reporting platform for Nyayo Estate, Embakasi, built
             so that a reported problem keeps its place, its evidence and its
             owner until somebody fixes it.
           </p>
@@ -59,7 +59,7 @@ export function LandingFooter() {
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>
             KiliPlanner &mdash; built for the residents, planners and officials
-            of Kilimani Ward.
+            of Nyayo Estate, Embakasi.
           </p>
           <p>Reports are shared with the community. Stay safe out there.</p>
         </div>

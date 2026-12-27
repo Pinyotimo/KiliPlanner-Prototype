@@ -16,6 +16,7 @@ import { CATEGORY_COLORS, CATEGORY_LABELS } from "../../types/issue";
 import { useChartTokens, withAlpha } from "../../lib/chartTheme";
 import { oklchToHex } from "../../theme/themes";
 import StatCard from "../components/StatCard";
+import { GateBreakdownCard } from "@/components/GateBreakdown";
 
 type Range = 7 | 30 | 90;
 
@@ -384,6 +385,8 @@ export default function AdminAnalytics({ issues }: { issues: Issue[] }) {
           />
         </div>
       </section>
+
+      <GateBreakdownCard issues={issues} />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 shadow-soft">

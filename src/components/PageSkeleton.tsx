@@ -9,7 +9,7 @@ type PageSkeletonProps = {
 };
 
 const LOADING_STEPS = [
-  "Connecting to Kilimani ward database...",
+  "Connecting to the Nyayo Estate reports...",
   "Fetching location benchmarks...",
   "Loading spatial reports...",
   "Finalizing dashboard view...",

@@ -43,7 +43,7 @@ const FEATURES: {
   {
     icon: WifiOff,
     title: "Built for a patchy network",
-    body: "The app keeps a local copy of the ward's reports, so the map and the feed still open when the connection drops &mdash; and it says plainly when what you are looking at is older than the live data.",
+    body: "The app keeps a local copy of the estate's reports, so the map and the feed still open when the connection drops, and it says plainly when what you are looking at is older than the live data.",
   },
 ];
 
@@ -56,11 +56,11 @@ export function WhatSection() {
             What it is
           </p>
           <h2 className="mt-3 max-w-2xl text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            A shared record of the ward&rsquo;s infrastructure, built on a map.
+            A shared record of the estate&rsquo;s infrastructure, built on a map.
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Most complaint systems record a sentence. KiliPlanner records a
-            place, the evidence behind it, and what happened next &mdash; and
+            place, the evidence behind it, and what happened next, and
             shows the same thing to everyone involved.
           </p>
         </Reveal>
@@ -104,8 +104,8 @@ export function WhatSection() {
                 </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   Some corners need a project, not a repair. Green Pin lets a
-                  resident propose one &mdash; a tree pit, a footbridge, a
-                  play space &mdash; and it runs through the same pipeline, so
+                  resident propose one, a tree pit, a footbridge, a
+                  play space, and it runs through the same pipeline, so
                   proposals are visible, discussed and eventually decided
                   instead of vanishing into a suggestion box.
                 </p>

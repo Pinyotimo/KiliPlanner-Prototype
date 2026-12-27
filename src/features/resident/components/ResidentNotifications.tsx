@@ -36,7 +36,7 @@ export default function ResidentNotifications({
                   Enable Notifications?
                 </h1>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Get notified in the app when a new Kilimani infrastructure
+                  Get notified in the app when a new Nyayo Estate infrastructure
                   report is submitted.
                 </p>
               </div>

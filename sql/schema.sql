@@ -33,6 +33,7 @@ values
   ('land_planning', 'Land/Planning', true, true, true, 1, 50, 'HIGH_IMPACT'),
   ('drainage', 'Drainage', true, true, true, 1, 50, 'NORMAL'),
   ('encroachment', 'Encroachment', true, true, true, 1, 50, 'NORMAL'),
+  ('green_project', 'Green Pin', false, true, true, 0, 50, 'NORMAL'),
   ('other', 'Other', false, true, true, 0, 50, 'NORMAL')
 on conflict (slug) do update set
   name = excluded.name,
@@ -48,10 +49,6 @@ create table if not exists issues (
   id uuid primary key default gen_random_uuid(),
 
   category text not null references report_categories(slug),
-
-  category text not null check (
-    category in ('security','water','sewage','waste','pollution','road_damage','encroachment','green_project','other')
-  ),
 
   description text not null check (char_length(description) <= 280),
   status text not null default 'UNVERIFIED' check (status in ('UNVERIFIED','UNDER_REVIEW','CORROBORATED','REJECTED','VERIFIED','RESOLVED')),
@@ -80,7 +77,8 @@ do $$
 begin
   alter table issues drop constraint if exists issues_category_check;
   alter table issues add constraint issues_category_check check (
-    category in ('security','water','sewage','waste','pollution','road_damage','encroachment','green_project','other')
+    category in ('security','water','sewage','waste','pollution','road_damage','construction',
+                 'land_planning','drainage','encroachment','green_project','other')
   );
 exception when duplicate_object then
   null;

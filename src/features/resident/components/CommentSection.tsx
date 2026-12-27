@@ -12,6 +12,15 @@ interface CommentSectionProps {
 }
 
 export default function CommentSection({ issueId }: CommentSectionProps) {
+  if (String(issueId).startsWith("sample-")) {
+    return (
+      <p className="text-xs text-muted-foreground">Comments are turned off on sample reports.</p>
+    );
+  }
+  return <LiveCommentSection issueId={issueId} />;
+}
+
+function LiveCommentSection({ issueId }: CommentSectionProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
