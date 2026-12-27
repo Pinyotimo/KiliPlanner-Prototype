@@ -1,6 +1,52 @@
 # KiliPlanner
 
-KiliPlanner is a civic infrastructure reporting platform for Kilimani Ward. It lets residents report local issues, view community reports in real time, and gives planners or officials a workspace for monitoring, filtering, exporting, and updating issue progress.
+KiliPlanner is a civic infrastructure reporting platform, now set up for
+**Nyayo Estate, Embakasi (Nairobi)**. It started as a Kilimani Ward pilot.
+
+## Nyayo Estate launch checklist
+
+1. **Supabase keys on Vercel.** Set `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_ANON_KEY` for Production and Preview, then redeploy.
+   Without them the app still opens, but shows labelled sample reports and
+   sign-in is switched off.
+2. **Database.** In the Supabase SQL editor run `sql/schema.sql` (fresh
+   project) or the files in `sql/migrations/` in date order (existing
+   project). The last one, `20261228_nyayo_launch.sql`, adds the estate
+   boundary check, roles and private contact details.
+3. **Auth settings.** Authentication -> URL configuration: set the Site URL
+   to the production address and add `https://<your-domain>/**` and the
+   Vercel preview pattern to the redirect URLs, so email links and password
+   resets come back to the app. Email + password and magic links are used.
+4. **First admin.** Sign up in the app, then in the SQL editor:
+   `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}' where email = 'you@example.com';`
+   After that an admin can run `select public.set_user_role('person@example.com', 'official');`
+5. **Edge function.** Redeploy `supabase/functions/submit-report` so the
+   server checks the Nyayo boundary (it used to check Kilimani).
+6. **Old rows.** Reports outside the estate (from the Kilimani pilot) are
+   hidden in the app and flagged by `issues.inside_estate = false`. Decide
+   whether to archive or delete them.
+
+### Roles
+
+| Role | Who | Can open |
+| --- | --- | --- |
+| resident | anyone who signs up (default) | resident app, My reports |
+| official | estate or county staff | `/officials` |
+| admin | planners | `/planner`, `/officials`, role changes |
+
+Roles are read only from `app_metadata` (server-controlled). The same role
+is enforced by row-level security in the database.
+
+### Estate boundary
+
+`src/data/nyayoEstateBoundary.ts` holds the outline of OpenStreetMap
+relation 19221296 ("NSSF Nyayo Embakasi"), built from the mapped perimeter
+wall and its gates. (c) OpenStreetMap contributors, ODbL 1.0; the map shows
+the attribution. It is the best open outline, not a surveyed boundary. The
+same ring is used by the browser, the `submit-report` function and the
+`nyayo_estate_contains()` SQL function.
+
+Sample mode: add `?demo=1` to any app URL to see labelled sample reports. It lets residents report local issues, view community reports in real time, and gives planners or officials a workspace for monitoring, filtering, exporting, and updating issue progress.
 
 ## Current Status
 
@@ -20,8 +66,8 @@ At the moment, the app supports these issue categories:
 
 Resident-facing app:
 
-- Leaflet/OpenStreetMap map centered on Kilimani
-- Kilimani boundary polygon and client-side boundary validation
+- Leaflet map of Nyayo Estate with street, satellite, hybrid and dark layers
+- Nyayo Estate boundary (OpenStreetMap) with client, function and database validation
 - Report issue flow from map click
 - Category selection, description, optional sub-location, reporter name/email, and photo attachment
 - Reverse geocoding for detected addresses
