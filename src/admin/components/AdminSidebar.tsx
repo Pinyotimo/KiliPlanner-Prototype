@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   BarChart3,
   Bell,
@@ -14,10 +14,12 @@ import {
   ShieldCheck,
   ScrollText,
   Activity,
+  UserCog,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { navigateToPlanner, useRoute } from "../lib/plannerAccess";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useCollapsedRail } from "@/lib/useCollapsedRail";
 import { cn } from "@/lib/utils";
 
 type SidebarLink = {
@@ -48,7 +50,7 @@ const linkGroups: { heading: string; links: SidebarLink[] }[] = [
     heading: "Communications",
     links: [
       { label: "Notifications", href: "/planner/notifications", icon: Bell },
-      { label: "Reports", href: "/planner/reports", icon: FileText },
+      { label: "Insights & export", href: "/planner/reports", icon: FileText },
     ],
   },
   {
@@ -60,13 +62,16 @@ const linkGroups: { heading: string; links: SidebarLink[] }[] = [
   },
   {
     heading: "Configuration",
-    links: [{ label: "Settings", href: "/planner/settings", icon: Settings }],
+    links: [
+      { label: "Roles and access", href: "/planner/roles", icon: UserCog },
+      { label: "Settings", href: "/planner/settings", icon: Settings },
+    ],
   },
 ];
 
 /** Offsites - the other surfaces of the platform, one hop away. */
 const offsiteLinks: { label: string; href: string; icon: LucideIcon }[] = [
-  { label: "Official desk", href: "/officials", icon: ShieldCheck },
+  { label: "Council desk", href: "/officials", icon: ShieldCheck },
   { label: "Public map", href: "/app", icon: Map },
   { label: "Landing page", href: "/", icon: Home },
 ];
@@ -81,9 +86,9 @@ export default function AdminSidebar({
   onMobileClose,
 }: AdminSidebarProps) {
   const { pathname } = useRoute();
-  const [collapsed, setCollapsed] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const isDocked = useMediaQuery("(min-width: 1024px)");
+  const { collapsed, toggle: toggleCollapsed } = useCollapsedRail("kili_admin_sidebar_collapsed", isDocked);
   const offCanvas = !isDocked && !mobileOpen;
 
   // The collapsed rail is still on screen, so only the off-canvas drawer is
@@ -157,7 +162,7 @@ export default function AdminSidebar({
               KiliPlanner
             </p>
             <p className="mt-0.5 truncate text-base font-semibold tracking-tight">
-              Planner Console
+              Admin Console
             </p>
           </a>
           {collapsed && (
@@ -171,7 +176,7 @@ export default function AdminSidebar({
           )}
           <button
             type="button"
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={toggleCollapsed}
             className="hidden cursor-pointer rounded-lg p-2 text-inverse-muted transition-colors hover:bg-inverse-raised hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse lg:block"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}

@@ -3,8 +3,8 @@ import { ThemeSwitcher } from "../../theme/ThemeSwitcher";
 
 const LINKS = [
   { href: "/app", label: "Resident app" },
-  { href: "/planner", label: "Planner console" },
-  { href: "/officials", label: "Officials dashboard" },
+  { href: "/planner", label: "Admin console" },
+  { href: "/officials", label: "Council desk" },
 ];
 
 export function LandingFooter() {

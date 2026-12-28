@@ -16,13 +16,37 @@ import { cn } from "@/lib/utils";
 
 interface IssueStatusCardProps {
   issue: OfficialIssue;
+  /** The signed-in council account, for "Take this report". */
+  currentUserId?: string;
+  /** Admins may move a report to any status; council follows the steps. */
+  isAdmin?: boolean;
   onUpdateStatus: (
     issueId: string,
     status: IssueStatus,
     notes: string,
-    verificationStatus?: string,
+    options: { currentStatus: IssueStatus; assignTo?: string | null },
   ) => Promise<void>;
 }
+
+const STATUS_LABELS: Record<IssueStatus, string> = {
+  UNVERIFIED: "Waiting for review",
+  UNDER_REVIEW: "Under review",
+  CORROBORATED: "Confirmed by neighbours",
+  VERIFIED: "Verified, work planned",
+  RESOLVED: "Fixed",
+  REJECTED: "Rejected",
+};
+
+/** The next steps council may take, the same rules as transition_report_state(). */
+const NEXT_STEPS: Record<IssueStatus, IssueStatus[]> = {
+  UNVERIFIED: ["UNDER_REVIEW", "REJECTED"],
+  UNDER_REVIEW: ["CORROBORATED", "REJECTED"],
+  CORROBORATED: ["VERIFIED", "REJECTED"],
+  VERIFIED: ["RESOLVED"],
+  RESOLVED: [],
+  REJECTED: [],
+};
+const ALL_STATUSES = Object.keys(STATUS_LABELS) as IssueStatus[];
 
 /**
  * Verification states sit on the ordered status ramp, so each takes one
@@ -39,17 +63,19 @@ const VERIFICATION_STEPS: Record<string, { label: string; step: number }> = {
 
 export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
   issue,
+  currentUserId,
+  isAdmin = false,
   onUpdateStatus,
 }) => {
-  const [status, setStatus] = useState<IssueStatus>(
-    (issue.status as IssueStatus) || "open",
-  );
-  // Separate state for verification/trust lifecycle state
-  const [verificationStatus, setVerificationStatus] = useState<string>(
-    (issue as any).verification_status || issue.status || "UNVERIFIED",
-  );
+  const currentStatus = (issue.status as IssueStatus) || "UNVERIFIED";
+  const [status, setStatus] = useState<IssueStatus>(currentStatus);
+  const verificationStatus = status;
   const [notes, setNotes] = useState(issue.official_notes || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const assignedToMe = Boolean(currentUserId && issue.assigned_to === currentUserId);
+  const [takeIt, setTakeIt] = useState(assignedToMe);
+  const choices = isAdmin ? ALL_STATUSES : [currentStatus, ...NEXT_STEPS[currentStatus]];
 
   const isSecurity = issue.is_security_alert || issue.category === "security";
   const isGreenProject = issue.category === "green_project";
@@ -63,8 +89,14 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setSaveError(null);
     try {
-      await onUpdateStatus(issue.id, status, notes, verificationStatus);
+      await onUpdateStatus(issue.id, status, notes, {
+        currentStatus,
+        assignTo: takeIt === assignedToMe ? undefined : takeIt ? currentUserId ?? null : null,
+      });
+    } catch (error) {
+      setSaveError((error as { message?: string } | null)?.message || "The change was not saved.");
     } finally {
       setIsSubmitting(false);
     }
@@ -151,28 +183,25 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label
-              htmlFor={`verification-${issue.id}`}
+              htmlFor={`status-${issue.id}`}
               className="flex items-center gap-1 text-xs font-semibold text-foreground"
             >
-              <ShieldCheck
-                className="h-3.5 w-3.5 text-primary"
-                aria-hidden="true"
-              />
-              Verification Status
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Status
             </label>
             <select
-              id={`verification-${issue.id}`}
-              value={verificationStatus}
-              onChange={(e) => setVerificationStatus(e.target.value)}
-              className="w-full cursor-pointer rounded-lg border border-input bg-card p-2.5 text-xs text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+              id={`status-${issue.id}`}
+              value={status}
+              disabled={isGreenProject || choices.length <= 1}
+              onChange={(e) => setStatus(e.target.value as IssueStatus)}
+              className="w-full cursor-pointer rounded-lg border border-input bg-card p-2.5 text-xs text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-default disabled:opacity-70"
             >
-              <option value="UNVERIFIED">Under Verification</option>
-              <option value="UNDER_REVIEW">Under Review</option>
-              <option value="CORROBORATED">Corroborated</option>
-              <option value="VERIFIED">Verified Issue</option>
-              <option value="REJECTED">Rejected</option>
+              {choices.map((value) => (
+                <option key={value} value={value}>
+                  {value === currentStatus ? `${STATUS_LABELS[value]} (now)` : STATUS_LABELS[value]}
+                </option>
+              ))}
             </select>
-            {/* The current rung of the ordered ramp, named in text. */}
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -180,37 +209,35 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
                   backgroundColor:
                     verification.step === 0
                       ? "var(--destructive)"
-                      : `var(--status-${verification.step})`,
+                      : `var(--status-${Math.min(5, verification.step)})`,
                 }}
                 aria-hidden="true"
               />
-              {verification.label}
+              {isGreenProject
+                ? "Green Pin ideas keep their status; add planning notes."
+                : choices.length <= 1
+                  ? "No further steps for this report."
+                  : isAdmin
+                    ? "Admins can set any status."
+                    : "Council moves a report one step at a time."}
             </p>
           </div>
 
-          {!isGreenProject && (
+          {currentUserId && (
             <div className="space-y-1">
-              <label
-                htmlFor={`workflow-${issue.id}`}
-                className="flex items-center gap-1 text-xs font-semibold text-foreground"
-              >
-                <CheckCircle2
-                  className="h-3.5 w-3.5 text-primary"
-                  aria-hidden="true"
+              <span className="flex items-center gap-1 text-xs font-semibold text-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Who is on it
+              </span>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-input bg-card p-2.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={takeIt}
+                  onChange={(e) => setTakeIt(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--primary)]"
                 />
-                Workflow Status
+                {assignedToMe ? "Assigned to you" : issue.assigned_to ? "Take over this report" : "Take this report"}
               </label>
-              <select
-                id={`workflow-${issue.id}`}
-                value={status}
-                onChange={(e) => setStatus(e.target.value as IssueStatus)}
-                className="w-full cursor-pointer rounded-lg border border-input bg-card p-2.5 text-xs text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-                <option value="closed">Closed</option>
-              </select>
             </div>
           )}
         </div>
@@ -223,8 +250,8 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
           >
             <Building2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             {isGreenProject
-              ? "Official Planning Notes"
-              : "Official Resolution Notes"}
+              ? "Council planning notes (shown to residents)"
+              : "Council notes (shown to residents)"}
           </label>
           <textarea
             id={`notes-${issue.id}`}
@@ -236,6 +263,11 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
           />
         </div>
 
+        {saveError && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+            {saveError}
+          </p>
+        )}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? (
             <>

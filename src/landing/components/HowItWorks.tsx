@@ -63,7 +63,7 @@ const ROLES: {
   points: string[];
 }[] = [
   {
-    role: "Resident",
+    role: "Reporter",
     icon: Smartphone,
     href: "/app",
     hrefLabel: "Open the app",
@@ -75,10 +75,10 @@ const ROLES: {
     ],
   },
   {
-    role: "Planner",
+    role: "Admin",
     icon: Building2,
     href: "/planner",
-    hrefLabel: "Planner console",
+    hrefLabel: "Admin console",
     points: [
       "Triage the live estate map, search and filter",
       "Assign work and update status in one place",
@@ -87,10 +87,10 @@ const ROLES: {
     ],
   },
   {
-    role: "Official",
+    role: "Council",
     icon: ShieldCheck,
     href: "/officials",
-    hrefLabel: "Officials dashboard",
+    hrefLabel: "Council desk",
     points: [
       "See the issues assigned to you",
       "Move a report along the pipeline",

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
-import { Layers, Bell, ShieldCheck, Map, Home, X } from "lucide-react";
+import { Layers, Bell, ShieldCheck, Map, Home, X, FileSpreadsheet, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useCollapsedRail } from "@/lib/useCollapsedRail";
 import { cn } from "@/lib/utils";
 
-export type OfficialView = "issues" | "notifications";
+export type OfficialView = "issues" | "reports" | "notifications";
 
 type OfficialSidebarProps = {
   activeView: OfficialView;
@@ -21,7 +22,8 @@ type OfficialSidebarProps = {
  * workstation; the other destinations are the platform's other surfaces.
  */
 const VIEWS: { id: OfficialView; label: string; icon: LucideIcon }[] = [
-  { id: "issues", label: "Assigned issues", icon: Layers },
+  { id: "issues", label: "Reports to work", icon: Layers },
+  { id: "reports", label: "Insights & export", icon: FileSpreadsheet },
   { id: "notifications", label: "Alerts", icon: Bell },
 ];
 
@@ -48,6 +50,7 @@ export default function OfficialSidebar({
   const asideRef = useRef<HTMLElement>(null);
   const isDocked = useMediaQuery("(min-width: 1024px)");
   const offCanvas = !isDocked && !mobileOpen;
+  const { collapsed, toggle } = useCollapsedRail("kili_council_sidebar_collapsed", isDocked);
 
   // The slide-over is off screen when it is closed, so it must not keep its
   // links in the tab order while it is away.
@@ -98,24 +101,35 @@ export default function OfficialSidebar({
       <aside
         ref={asideRef}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-inverse-border bg-inverse text-inverse-foreground transition-[transform] duration-300 ease-out lg:sticky lg:top-0 lg:z-10 lg:h-screen lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-inverse-border bg-inverse text-inverse-foreground transition-[transform,width] duration-300 ease-out lg:sticky lg:top-0 lg:z-10 lg:h-screen lg:translate-x-0",
+          collapsed && "lg:w-[4.25rem]",
           mobileOpen ? "translate-x-0 shadow-floating" : "-translate-x-full",
         )}
         aria-label="Official navigation"
       >
         {/* Brand - the desk's own home */}
-        <div className="flex min-h-16 items-center justify-between border-b border-inverse-border px-4">
+        <div className={cn("flex min-h-16 items-center justify-between border-b border-inverse-border px-4", collapsed && "justify-center px-2")}>
           <a
             href="/officials"
-            className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
+            className={cn("min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse", collapsed && "sr-only")}
           >
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">
               KiliPlanner
             </p>
             <p className="mt-0.5 truncate text-base font-semibold tracking-tight">
-              Official Desk
+              Council Desk
             </p>
           </a>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={`${collapsed ? "Expand" : "Collapse"} sidebar (Ctrl+B)`}
+            className="hidden cursor-pointer rounded-lg p-2 text-inverse-muted transition-colors hover:bg-inverse-raised hover:text-inverse-foreground lg:inline-flex"
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
           <button
             type="button"
             onClick={onMobileClose}
@@ -128,11 +142,11 @@ export default function OfficialSidebar({
 
         {/* Navigation */}
         <nav
-          className="flex-1 space-y-1 p-3"
+          className={cn("flex-1 space-y-1 p-3", collapsed && "px-2")}
           aria-label="Official navigation"
         >
           <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
-            Workstation
+            <span className={cn(collapsed && "sr-only")}>Workstation</span>
           </p>
           {VIEWS.map((view) => {
             const Icon = view.icon;
@@ -148,8 +162,10 @@ export default function OfficialSidebar({
                   onMobileClose();
                 }}
                 aria-current={active ? "page" : undefined}
+                title={collapsed ? view.label : undefined}
                 className={cn(
                   "group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  collapsed && "justify-center px-0",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse",
                   active
                     ? "bg-primary text-primary-foreground shadow-soft"
@@ -165,8 +181,8 @@ export default function OfficialSidebar({
                   )}
                   aria-hidden="true"
                 />
-                <span className="truncate">{view.label}</span>
-                {count > 0 && (
+                <span className={cn("truncate", collapsed && "sr-only")}>{view.label}</span>
+                {count > 0 && !collapsed && (
                   <span
                     className={cn(
                       "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
@@ -184,7 +200,7 @@ export default function OfficialSidebar({
 
           {/* Offsites */}
           <p className="px-3 pb-0.5 pt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
-            Elsewhere
+            <span className={cn(collapsed && "sr-only")}>Elsewhere</span>
           </p>
           {OFFSITES.map((link) => {
             const Icon = link.icon;
@@ -193,20 +209,21 @@ export default function OfficialSidebar({
                 key={link.href}
                 href={link.href}
                 onClick={onMobileClose}
-                className="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-inverse-muted transition-colors hover:bg-inverse-raised hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
+                title={collapsed ? link.label : undefined}
+                className={cn("group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-inverse-muted transition-colors hover:bg-inverse-raised hover:text-inverse-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse", collapsed && "justify-center px-0")}
                 aria-label={link.label}
               >
                 <Icon
                   className="h-4.5 w-4.5 shrink-0 text-inverse-muted transition-colors group-hover:text-inverse-foreground"
                   aria-hidden="true"
                 />
-                <span className="truncate">{link.label}</span>
+                <span className={cn("truncate", collapsed && "sr-only")}>{link.label}</span>
               </a>
             );
           })}
         </nav>
 
-        <div className="border-t border-inverse-border px-4 py-3 text-[11px] text-inverse-muted">
+        <div className={cn("border-t border-inverse-border px-4 py-3 text-[11px] text-inverse-muted", collapsed && "sr-only")}>
           KiliPlanner · Nyayo Estate
         </div>
       </aside>

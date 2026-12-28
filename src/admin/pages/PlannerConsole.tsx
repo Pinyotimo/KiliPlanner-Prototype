@@ -8,6 +8,7 @@ import AdminIssueDetails from "./AdminIssueDetails";
 import AdminAnalytics from "./AdminAnalytics";
 import AdminNotifications from "./AdminNotifications";
 import AdminReports from "./AdminReports";
+import AdminRoles from "./AdminRoles";
 import AdminSettings from "./AdminSettings";
 import AdminAuditLog from "./AdminAuditLog";
 import AdminHealth from "./AdminHealth";
@@ -28,11 +29,12 @@ function routeTitle(pathname: string): string {
   if (pathname === "/planner/status") return "Status board";
   if (pathname === "/planner/analytics") return "Analytics and Insights";
   if (pathname === "/planner/notifications") return "Notifications";
-  if (pathname === "/planner/reports") return "Reports / Export";
+  if (pathname === "/planner/reports") return "Insights & export";
+  if (pathname === "/planner/roles") return "Roles and access";
   if (pathname === "/planner/audit") return "Audit Log";
   if (pathname === "/planner/health") return "System Health";
   if (pathname === "/planner/settings") return "Planner Settings";
-  return "Planner Dashboard";
+  return "Admin Dashboard";
 }
 
 /**
@@ -198,6 +200,8 @@ function AuthenticatedPlannerConsole({
       page = <AdminAuditLog />;
     else if (effectivePathname === "/planner/health")
       page = <AdminHealth issues={allIssues} />;
+    else if (effectivePathname === "/planner/roles")
+      page = <AdminRoles />;
     else if (effectivePathname === "/planner/settings")
       page = <AdminSettings />;
   }
@@ -217,7 +221,7 @@ function AuthenticatedPlannerConsole({
                   : effectivePathname === "/planner/notifications"
                     ? "Notifications"
                     : effectivePathname === "/planner/reports"
-                      ? "Reports"
+                      ? "Insights & export"
                       : effectivePathname === "/planner/settings"
                         ? "Settings"
                         : routeTitle(effectivePathname)
@@ -230,6 +234,7 @@ function AuthenticatedPlannerConsole({
           effectivePathname !== "/planner/analytics" &&
           effectivePathname !== "/planner/notifications" &&
           effectivePathname !== "/planner/reports" &&
+          effectivePathname !== "/planner/roles" &&
           effectivePathname !== "/planner/settings"
         }
         realtimeStatus={realtimeStatus}

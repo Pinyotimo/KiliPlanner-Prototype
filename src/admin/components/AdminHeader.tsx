@@ -88,7 +88,7 @@ export default function AdminHeader({
                 aria-label="Breadcrumb"
                 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
               >
-                <span>Planner</span>
+                <span>Admin</span>
                 <ChevronRight className="h-3 w-3" aria-hidden="true" />
                 <span className="truncate text-foreground">{title}</span>
               </nav>

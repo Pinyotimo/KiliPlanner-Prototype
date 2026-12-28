@@ -63,13 +63,13 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         {roleAllows(auth.role, ["official"]) && (
           <DropdownMenuItem onClick={() => window.location.assign("/officials")}>
             <ClipboardList className="h-4 w-4" aria-hidden="true" />
-            Officials desk
+            Council desk
           </DropdownMenuItem>
         )}
         {roleAllows(auth.role, ["admin"]) && (
           <DropdownMenuItem onClick={() => window.location.assign("/planner")}>
             <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-            Planner console
+            Admin console
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
