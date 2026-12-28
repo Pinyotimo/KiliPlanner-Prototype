@@ -9,23 +9,34 @@ import { Input } from "../../../components/ui/input";
 
 interface CommentSectionProps {
   issueId: string;
+  /** "post" is the feed's photo-post layout: inline lines, no box. */
+  variant?: "card" | "post";
+  /** Controlled open state, so the post's comment button can open it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export default function CommentSection({ issueId }: CommentSectionProps) {
-  if (String(issueId).startsWith("sample-")) {
+export default function CommentSection(props: CommentSectionProps) {
+  if (String(props.issueId).startsWith("sample-")) {
     return (
       <p className="text-xs text-muted-foreground">Comments are turned off on sample reports.</p>
     );
   }
-  return <LiveCommentSection issueId={issueId} />;
+  return <LiveCommentSection {...props} />;
 }
 
-function LiveCommentSection({ issueId }: CommentSectionProps) {
+function LiveCommentSection({ issueId, variant = "card", open, onOpenChange }: CommentSectionProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [showComments, setShowComments] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
+  const showComments = open ?? openLocal;
+  const setShowComments = (next: boolean) => {
+    setOpenLocal(next);
+    onOpenChange?.(next);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -81,6 +92,7 @@ function LiveCommentSection({ issueId }: CommentSectionProps) {
     if (!newComment.trim()) return;
 
     setSubmitting(true);
+    setPostError(null);
 
     const { data, error } = await supabase.functions.invoke("add-comment", {
       body: {
@@ -102,7 +114,75 @@ function LiveCommentSection({ issueId }: CommentSectionProps) {
       }
     } else {
       console.error("Error adding comment:", error.message);
+      setPostError("Your comment was not posted. Sign in with a verified account and try again.");
     }
+  }
+
+  if (variant === "post") {
+    return (
+      <div className="space-y-1.5">
+        {!loading && comments.length > 0 && !showComments && (
+          <button
+            type="button"
+            onClick={() => setShowComments(true)}
+            className="cursor-pointer text-sm text-muted-foreground hover:text-foreground"
+          >
+            View {comments.length === 1 ? "1 comment" : `all ${comments.length} comments`}
+          </button>
+        )}
+        {showComments && (
+          <div className="space-y-1.5">
+            {comments.length === 0 && !loading && (
+              <p className="text-sm text-muted-foreground">No comments yet.</p>
+            )}
+            <ul className="max-h-56 space-y-1.5 overflow-y-auto">
+              {comments.map((comment) => (
+                <li key={comment.id} className="text-sm leading-snug text-foreground">
+                  <span className="mr-1.5 font-semibold">
+                    {comment.author_name || "Neighbour"}
+                    {comment.is_official && (
+                      <span className="ml-1 rounded bg-primary/15 px-1 py-px text-[10px] font-semibold text-primary">Council</span>
+                    )}
+                  </span>
+                  {comment.content}
+                  <span className="ml-2 text-[11px] text-muted-foreground">{relativeTime(comment.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setShowComments(false)}
+              className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+            >
+              Hide comments
+            </button>
+          </div>
+        )}
+        {showComments && (
+          <form onSubmit={handleAddComment} className="flex items-center gap-2 border-t border-border pt-2">
+            <label className="sr-only" htmlFor={`comment-${issueId}`}>Add a comment</label>
+            <input
+              id={`comment-${issueId}`}
+              type="text"
+              placeholder="Add a comment..."
+              value={newComment}
+              maxLength={500}
+              autoFocus
+              onChange={(e) => setNewComment(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="submit"
+              disabled={submitting || !newComment.trim()}
+              className="cursor-pointer text-sm font-semibold text-primary disabled:cursor-default disabled:opacity-40"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Posting" /> : "Post"}
+            </button>
+          </form>
+        )}
+        {postError && <p role="alert" className="text-xs text-destructive">{postError}</p>}
+      </div>
+    );
   }
 
   return (

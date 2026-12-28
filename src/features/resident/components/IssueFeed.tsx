@@ -5,10 +5,10 @@ import { CATEGORY_LABELS } from "../../../types/issue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { sortFeedIssues } from "../lib/feedUtils";
-import { IssueCard } from "./IssueCard";
+import { IssuePost } from "./IssuePost";
 import { cn } from "@/lib/utils";
 
-export type FeedScope = "all" | "mine";
+export type FeedScope = "all" | "mine" | "saved";
 
 interface IssueFeedProps {
   issues: Issue[];
@@ -25,6 +25,8 @@ interface IssueFeedProps {
   onScopeChange?: (scope: FeedScope) => void;
   /** Counts for the whole estate, not just the filtered list. */
   totals?: { open: number; inProgress: number; resolved: number };
+  /** The row of category circles shown above the posts. */
+  stories?: ReactNode;
 }
 
 const OPEN = new Set(["UNVERIFIED"]);
@@ -58,6 +60,7 @@ export default function IssueFeed({
   scope = "all",
   onScopeChange,
   totals,
+  stories,
 }: IssueFeedProps) {
   const [urlTargetIssueId, setUrlTargetIssueId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -88,75 +91,61 @@ export default function IssueFeed({
     }
   }, [issues]);
 
-  const tiles = totals
-    ? [
-        { label: "Waiting for review", value: totals.open, tone: "bg-warning/15 text-foreground" },
-        { label: "Being worked on", value: totals.inProgress, tone: "bg-primary/10 text-foreground" },
-        { label: "Fixed", value: totals.resolved, tone: "bg-success/15 text-foreground" },
-      ]
-    : [];
+  const SCOPE_LABELS: Record<FeedScope, string> = { all: "Everyone", mine: "Mine", saved: "Saved" };
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-5 pb-28 md:pb-10">
-      {/* Header */}
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              {isFocusedView ? "Report" : `${greeting()}, neighbour`}
-            </p>
-            <h1 className="mt-1 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {isFocusedView
-                ? "The report you picked"
-                : scope === "mine"
-                  ? "Your reports"
-                  : "What's happening in Nyayo Estate"}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isFocusedView
-                ? "Only this report is shown. Go back to see everything."
-                : scope === "mine"
-                  ? "Reports sent from this device or your account."
-                  : "Problems your neighbours have pinned inside the estate, newest and most urgent first."}
-            </p>
-          </div>
-          {isFocusedView && onShowAllReports ? (
-            <Button onClick={onShowAllReports} variant="outline" className="shrink-0 gap-1.5">
-              <Layers className="h-4 w-4" aria-hidden="true" />
-              Show all reports
-            </Button>
-          ) : (
-            <Button onClick={onReportClick} className="hidden shrink-0 gap-2 shadow-lifted md:inline-flex">
-              <Plus className="h-4 w-4 stroke-[3]" aria-hidden="true" /> Report a problem
-            </Button>
-          )}
+    <div className="mx-auto w-full max-w-[34rem] space-y-3 py-3 pb-28 sm:px-4 md:pb-10">
+      {/* Slim estate strip, the feed's only header */}
+      <section className="flex items-center justify-between gap-3 px-3 sm:px-0">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+            {isFocusedView ? "Report" : `${greeting()}, neighbour`}
+          </p>
+          <h1 className="truncate text-lg font-bold tracking-tight">
+            {isFocusedView
+              ? "The report you picked"
+              : scope === "mine"
+                ? "Your reports"
+                : scope === "saved"
+                  ? "Saved reports"
+                  : "Nyayo Estate"}
+          </h1>
         </div>
-
-        {!isFocusedView && tiles.length > 0 && (
-          <dl className="grid grid-cols-3 gap-px border-t border-border bg-border">
-            {tiles.map((tile) => (
-              <div key={tile.label} className="bg-card px-3 py-3 text-center sm:px-4">
-                <dd className={cn("mx-auto w-fit rounded-full px-2.5 py-0.5 text-lg font-bold tabular-nums", tile.tone)}>
-                  {tile.value}
-                </dd>
-                <dt className="mt-1 text-[11px] font-medium leading-tight text-muted-foreground">{tile.label}</dt>
-              </div>
-            ))}
-          </dl>
+        {isFocusedView && onShowAllReports ? (
+          <Button onClick={onShowAllReports} variant="outline" size="sm" className="shrink-0 gap-1.5">
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            Show all
+          </Button>
+        ) : (
+          totals && (
+            <dl className="flex shrink-0 gap-3 text-center" aria-label="Estate totals">
+              {[
+                { label: "waiting", value: totals.open },
+                { label: "in work", value: totals.inProgress },
+                { label: "fixed", value: totals.resolved },
+              ].map((tile) => (
+                <div key={tile.label}>
+                  <dd className="text-base font-bold leading-tight tabular-nums">{tile.value}</dd>
+                  <dt className="text-[10px] text-muted-foreground">{tile.label}</dt>
+                </div>
+              ))}
+            </dl>
+          )
         )}
       </section>
 
       {!isFocusedView && (
-        <section className="space-y-3">
+        <section className="space-y-3 px-3 sm:px-0">
+          {stories}
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search reports, e.g. water, pothole"
+                placeholder="Search reports"
                 aria-label="Search reports"
-                className="h-10 rounded-full pl-9 pr-9"
+                className="h-9 rounded-lg bg-muted pl-9 pr-9"
               />
               {query && (
                 <button
@@ -169,56 +158,65 @@ export default function IssueFeed({
                 </button>
               )}
             </div>
-            {onScopeChange && (
-              <div role="tablist" aria-label="Whose reports" className="flex shrink-0 rounded-full border border-border bg-card p-1">
-                {(["all", "mine"] as FeedScope[]).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="tab"
-                    aria-selected={scope === value}
-                    onClick={() => onScopeChange(value)}
-                    className={cn(
-                      "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-                      scope === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {value === "all" ? "Everyone" : "Mine"}
-                  </button>
-                ))}
-              </div>
-            )}
+            <Button onClick={onReportClick} size="sm" className="hidden shrink-0 gap-1.5 md:inline-flex">
+              <Plus className="h-4 w-4 stroke-[3]" aria-hidden="true" /> Report
+            </Button>
           </div>
+          {onScopeChange && (
+            <div role="tablist" aria-label="Whose reports" className="grid grid-cols-3 border-b border-border">
+              {(["all", "mine", "saved"] as FeedScope[]).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === value}
+                  onClick={() => onScopeChange(value)}
+                  className={cn(
+                    "-mb-px cursor-pointer border-b-2 py-2 text-xs font-semibold uppercase tracking-wider transition-colors",
+                    scope === value ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {SCOPE_LABELS[value]}
+                </button>
+              ))}
+            </div>
+          )}
           {filters}
           <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
-            {sortedIssues.length} {sortedIssues.length === 1 ? "report" : "reports"} shown
+            {sortedIssues.length} {sortedIssues.length === 1 ? "report" : "reports"}
           </p>
         </section>
       )}
 
       {sortedIssues.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+        <div className="mx-3 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center sm:mx-0">
           <div className="mb-4 rounded-full bg-muted p-4 text-muted-foreground">
             <Inbox className="h-8 w-8" aria-hidden="true" />
           </div>
           <h2 className="mb-1 text-lg font-semibold">
-            {scope === "mine" ? "You have not reported anything yet" : "Nothing here yet"}
+            {scope === "mine"
+              ? "You have not reported anything yet"
+              : scope === "saved"
+                ? "Nothing saved yet"
+                : "Nothing here yet"}
           </h2>
           <p className="mb-4 max-w-sm text-sm text-muted-foreground">
             {query
               ? "No report matches that search. Try another word."
               : scope === "mine"
                 ? "When you report a problem it shows up here so you can follow it."
-                : "No reports match these filters. Clear them, or be the first to report a problem."}
+                : scope === "saved"
+                  ? "Tap the bookmark on any report to keep it here."
+                  : "No reports match these filters. Clear them, or be the first to report a problem."}
           </p>
           <Button onClick={onReportClick} className="gap-2">
             <Plus className="h-4 w-4" aria-hidden="true" /> Report a problem
           </Button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-5">
           {sortedIssues.map((issue) => (
-            <IssueCard
+            <IssuePost
               key={issue.id}
               issue={issue}
               isTargeted={String(issue.id) === targetIssueId}

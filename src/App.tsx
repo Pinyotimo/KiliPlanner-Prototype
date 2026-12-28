@@ -5,6 +5,8 @@ import Sidebar, { NavTab } from "./features/resident/components/Sidebar";
 import ReportForm from "./features/resident/components/ReportForm";
 import FilterBar from "./features/resident/components/FilterBar";
 import IssueFeed, { feedTotals, type FeedScope } from "./features/resident/components/IssueFeed";
+import FeedStories from "./features/resident/components/FeedStories";
+import { getSavedIds, onSavedChange } from "./features/resident/lib/savedPosts";
 import MobileTabBar from "./features/resident/components/MobileTabBar";
 import StatsPanel from "./features/resident/components/StatsPanel";
 import ResidentNotifications from "./features/resident/components/ResidentNotifications";
@@ -31,7 +33,7 @@ import {
   subscribeToNearbyAlerts,
 } from "./lib/geoFenceNotifications";
 
-type ViewMode = "feed" | "mine" | "map" | "analytics" | "notifications" | "about";
+type ViewMode = "feed" | "mine" | "saved" | "map" | "analytics" | "notifications" | "about";
 const MY_ISSUES_KEY = "kili_my_issue_ids";
 type PendingPoint = { lat: number; lng: number };
 const RESIDENT_NOTIFICATIONS_KEY = "kiliplanner-resident-notifications-enabled";
@@ -89,11 +91,25 @@ function ResidentApp() {
     refresh,
     dataSource,
   } = useIssues();
-  const { user } = useAuth();
+  const { user, configured: authConfigured } = useAuth();
 
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    new URLSearchParams(window.location.search).get("view") === "mine" ? "mine" : "feed",
-  );
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const view = new URLSearchParams(window.location.search).get("view");
+    return view === "mine" || view === "saved" ? view : "feed";
+  });
+  const [savedIds, setSavedIds] = useState<string[]>(() => getSavedIds());
+
+  // Back from /login?next=/app?report=1: carry on to the map to drop a pin.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("report") !== "1" || !user) return;
+    params.delete("report");
+    const rest = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    setViewMode("map");
+    setIsSelectingLocation(true);
+  }, [user]);
+  useEffect(() => onSavedChange(() => setSavedIds(getSavedIds())), []);
   const [mapFocusId, setMapFocusId] = useState<string | undefined>(undefined);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingPoint, setPendingPoint] = useState<PendingPoint | null>(null);
@@ -179,7 +195,7 @@ function ResidentApp() {
   );
   const isMine = (issue: Issue) =>
     myIssueIds.has(String(issue.id)) || Boolean(user && issue.user_id === user.id);
-  const scope: FeedScope = viewMode === "mine" ? "mine" : "all";
+  const scope: FeedScope = viewMode === "mine" ? "mine" : viewMode === "saved" ? "saved" : "all";
 
   function handleShowOnMap(issue: Issue) {
     setFocusedIssueId(null);
@@ -188,6 +204,12 @@ function ResidentApp() {
   }
 
   function handleStartReporting() {
+    // Reporting is for Nyayo Estate accounts; the database refuses anything
+    // else, so send signed-out visitors to sign in first.
+    if (authConfigured && !user) {
+      window.location.assign("/login?next=%2Fapp%3Freport%3D1");
+      return;
+    }
     setFocusedIssueId(null);
     setViewMode("map");
     setIsSelectingLocation(true);
@@ -286,7 +308,9 @@ function ResidentApp() {
       : []
     : scope === "mine"
       ? issues.filter(isMine)
-      : issues;
+      : scope === "saved"
+        ? issues.filter((issue) => savedIds.includes(String(issue.id)))
+        : issues;
   const filterBar = (
     <FilterBar
       selectedCategory={selectedCategory}
@@ -342,7 +366,7 @@ function ResidentApp() {
             <PageSkeleton variant="resident" onRetry={refresh} />
           ) : (
             <>
-              {(viewMode === "feed" || viewMode === "mine") && (
+              {(viewMode === "feed" || viewMode === "mine" || viewMode === "saved") && (
                 <div className="flex-1">
                   <IssueFeed
                     issues={feedIssues}
@@ -355,8 +379,16 @@ function ResidentApp() {
                     onShowOnMap={handleShowOnMap}
                     filters={filterBar}
                     scope={scope}
-                    onScopeChange={(next) => setViewMode(next === "mine" ? "mine" : "feed")}
+                    onScopeChange={(next) => setViewMode(next === "all" ? "feed" : next)}
                     totals={feedTotals(allIssues)}
+                    stories={
+                      <FeedStories
+                        issues={allIssues}
+                        selectedCategory={selectedCategory}
+                        onCategoryChange={setSelectedCategory}
+                        onReportClick={handleStartReporting}
+                      />
+                    }
                   />
                 </div>
               )}
