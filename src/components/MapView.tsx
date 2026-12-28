@@ -18,7 +18,7 @@ import { MapLegend } from "./map/MapLegend";
 import { MapBasemapSwitch, BASEMAPS, type BasemapId } from "./map/MapBasemapSwitch";
 import { MapNotice } from "./map/MapNotice";
 import { MapScale } from "./map/MapScale";
-import { EstateBoundary, EstateGates, FitEstateButton, FitEstateOnLoad } from "./map/EstateLayers";
+import { EstateBoundary, EstateGates, FitEstateButton, FitEstateOnLoad, MapControlStack } from "./map/EstateLayers";
 
 interface MapViewProps {
   issues: Issue[];
@@ -182,7 +182,7 @@ export default function MapView({
           <MapSizeObserver />
           <MapScale />
 
-          <div className="leaflet-top leaflet-right z-[1000] !mt-3 !mr-3 flex flex-col items-end gap-2">
+          <MapControlStack>
             <LocationButton
               onLocationFound={handleMapClick}
               onError={(message) =>
@@ -195,7 +195,7 @@ export default function MapView({
             />
             <MapBasemapSwitch value={basemap} onChange={handleBasemapChange} />
             <FitEstateButton />
-          </div>
+          </MapControlStack>
         </MapContainer>
 
         {notice && (
