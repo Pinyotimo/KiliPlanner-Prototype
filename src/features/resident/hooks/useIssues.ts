@@ -77,10 +77,16 @@ export function useIssues({
       return;
     }
 
+    // Give up after 8 seconds: a paused or unreachable database otherwise
+    // leaves people on a loading skeleton for half a minute.
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
     const { data, error: supabaseError } = await supabase
       .from("issues")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .abortSignal(controller.signal);
+    window.clearTimeout(timer);
 
     if (supabaseError) {
       console.error("Error fetching issues:", supabaseError);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { GeoJSON, Marker, Polygon, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import { DoorOpen, Maximize } from "lucide-react";
@@ -121,4 +121,23 @@ export function FitEstateOnLoad({ skip = false }: { skip?: boolean }) {
     map.fitBounds(NYAYO_EXTENT, { padding: [16, 16] });
   }, [map, skip]);
   return null;
+}
+
+/**
+ * The map's own control column. Clicks and scrolls on these buttons must
+ * not reach the map underneath, or pressing "Hybrid" also drops a pin (or
+ * shows "That point is outside the estate").
+ */
+export function MapControlStack({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    L.DomEvent.disableClickPropagation(ref.current);
+    L.DomEvent.disableScrollPropagation(ref.current);
+  }, []);
+  return (
+    <div ref={ref} className="leaflet-top leaflet-right z-[1000] !mt-3 !mr-3 flex flex-col items-end gap-2">
+      {children}
+    </div>
+  );
 }
