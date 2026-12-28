@@ -29,6 +29,10 @@
 -- The app shows them as Reporter / Council / Admin.
 
 -- 0. Legacy statuses -----------------------------------------------------
+-- PR #25's NOT VALID check fires on any UPDATE of an older row outside the
+-- estate (the Kilimani pilot rows), so it is dropped first. Section 4 puts
+-- the rule back as a trigger that checks only new pins and moved pins.
+alter table public.issues drop constraint if exists issues_inside_nyayo_estate;
 -- Pilot rows still say open / in_progress / resolved / closed, so every
 -- counter in the app read 0 for them. Rewrite them to the pipeline statuses.
 -- Green Pin rows keep their status by trigger; this one-off rename is not a
@@ -39,15 +43,47 @@ begin
     alter table public.issues disable trigger green_project_status_immutable;
   end if;
 end $$;
-update public.issues set status = case lower(status)
-    when 'open' then 'UNVERIFIED'
-    when 'pending' then 'UNVERIFIED'
-    when 'in_progress' then 'UNDER_REVIEW'
-    when 'resolved' then 'RESOLVED'
-    when 'closed' then 'RESOLVED'
-    when 'rejected' then 'REJECTED'
-    else upper(status) end
-where status <> upper(status) or lower(status) in ('open', 'pending', 'in_progress', 'closed');
+-- The live table may still carry the pilot's status check (lower-case values
+-- only), so it is replaced by the pipeline check after the rename.
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+           where conrelid = 'public.issues'::regclass and contype = 'c'
+             and pg_get_constraintdef(oid) ~* '\mstatus\M'
+  loop
+    execute format('alter table public.issues drop constraint %I', c.conname);
+  end loop;
+end $$;
+update public.issues set status = case upper(replace(replace(trim(coalesce(status, '')), '-', '_'), ' ', '_'))
+    when 'UNVERIFIED' then 'UNVERIFIED'
+    when 'OPEN' then 'UNVERIFIED'
+    when 'PENDING' then 'UNVERIFIED'
+    when 'NEW' then 'UNVERIFIED'
+    when 'REPORTED' then 'UNVERIFIED'
+    when 'SUBMITTED' then 'UNVERIFIED'
+    when 'UNDER_REVIEW' then 'UNDER_REVIEW'
+    when 'IN_PROGRESS' then 'UNDER_REVIEW'
+    when 'ACKNOWLEDGED' then 'UNDER_REVIEW'
+    when 'ASSIGNED' then 'UNDER_REVIEW'
+    when 'REVIEW' then 'UNDER_REVIEW'
+    when 'CORROBORATED' then 'CORROBORATED'
+    when 'VERIFIED' then 'VERIFIED'
+    when 'RESOLVED' then 'RESOLVED'
+    when 'CLOSED' then 'RESOLVED'
+    when 'FIXED' then 'RESOLVED'
+    when 'DONE' then 'RESOLVED'
+    when 'COMPLETED' then 'RESOLVED'
+    when 'REJECTED' then 'REJECTED'
+    when 'INVALID' then 'REJECTED'
+    when 'DUPLICATE' then 'REJECTED'
+    when 'SPAM' then 'REJECTED'
+    else 'UNVERIFIED' end
+where status is null
+   or status not in ('UNVERIFIED', 'UNDER_REVIEW', 'CORROBORATED', 'VERIFIED', 'RESOLVED', 'REJECTED');
+alter table public.issues alter column status set default 'UNVERIFIED';
+alter table public.issues add constraint issues_status_check
+  check (status in ('UNVERIFIED', 'UNDER_REVIEW', 'CORROBORATED', 'VERIFIED', 'RESOLVED', 'REJECTED'));
 do $$
 begin
   if exists (select 1 from pg_trigger where tgname = 'green_project_status_immutable') then
