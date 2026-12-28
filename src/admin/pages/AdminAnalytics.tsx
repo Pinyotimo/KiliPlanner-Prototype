@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { pluralize } from "@/lib/plural";
 import {
   BarElement,
   CategoryScale,
@@ -501,7 +502,7 @@ export default function AdminAnalytics({ issues }: { issues: Issue[] }) {
               className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 p-3 text-sm"
             >
               <span className="font-mono text-foreground">{location}</span>
-              <strong className="tabular-nums">{count} reports</strong>
+              <strong className="tabular-nums">{pluralize(count, "report")}</strong>
             </div>
           ))}
           {!concentration.length && (

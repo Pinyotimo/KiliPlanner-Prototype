@@ -300,6 +300,17 @@ export const IssuePost = memo(function IssuePost({
                 <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
                   {slide + 1}/{photos.length}
                 </span>
+                <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden="true">
+                  {photos.map((_, index) => (
+                    <span
+                      key={index}
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full shadow transition-all",
+                        index === slide ? "w-3 bg-white" : "bg-white/55",
+                      )}
+                    />
+                  ))}
+                </div>
                 {slide > 0 && (
                   <button type="button" onClick={() => goToSlide(slide - 1)} aria-label="Previous photo" className="absolute left-2 top-1/2 hidden -translate-y-1/2 cursor-pointer rounded-full bg-white/85 p-1 text-black shadow sm:block">
                     <ChevronLeft className="h-4 w-4" />

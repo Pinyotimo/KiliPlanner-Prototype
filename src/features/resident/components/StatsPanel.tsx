@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { pluralize } from "@/lib/plural";
 import {
   BarChart,
   Bar,
@@ -32,6 +33,7 @@ import {
   CATEGORY_LABELS,
   CATEGORY_SHORT_LABELS,
 } from "../../../types/issue";
+import { getStatusConfig } from "../lib/statusConfig";
 import { relativeTime } from "../../../lib/relativeTime";
 import {
   getCategoryGroups,
@@ -175,9 +177,9 @@ export default function StatsPanel({
               : "border border-border bg-card text-muted-foreground hover:text-foreground",
           )}
         >
-          All Categories ({issues.length})
+          All categories ({issues.length})
         </button>
-        {categoryAnalytics.map((cat) => (
+        {categoryAnalytics.filter((cat) => cat.count > 0 || selectedCategory === cat.category).map((cat) => (
           <button
             key={cat.category}
             type="button"
@@ -565,7 +567,7 @@ export default function StatsPanel({
                           <div className={cn(tooltipCard, "space-y-0.5")}>
                             <p className="font-semibold">{data.label}</p>
                             <p className="text-muted-foreground">
-                              {data.count} reports ({data.sharePercentage}%)
+                              {pluralize(data.count, "report")} ({data.sharePercentage}%)
                             </p>
                           </div>
                         );
@@ -763,8 +765,8 @@ export default function StatsPanel({
                   </div>
 
                   <div className="flex items-center justify-between border-t border-border pt-2 text-[11px]">
-                    <span className="text-[10px] capitalize text-muted-foreground">
-                      {issue.status.replace("_", " ")}
+                    <span className="text-[10px] text-muted-foreground">
+                      {getStatusConfig(issue.status).label}
                     </span>
                     <button
                       type="button"

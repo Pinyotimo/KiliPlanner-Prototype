@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { pluralize } from "@/lib/plural";
 import { ArrowRight, ListChecks } from "lucide-react";
 import type { Issue } from "../../types/issue";
 import { CATEGORY_COLORS, CATEGORY_LABELS } from "../../types/issue";
@@ -228,7 +229,7 @@ export default function AdminStatus({ issues }: { issues: Issue[] }) {
       {issues.length > 0 && (
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-          Showing {issues.length} reports in total.
+          Showing {pluralize(issues.length, "report")} in total.
         </p>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { pluralize } from "@/lib/plural";
 import type { IssueCategory } from "../../types/issue";
 import IssueFilters from "../components/IssueFilters";
 import IssueTable from "../components/IssueTable";
@@ -136,7 +137,7 @@ export default function AdminIssues({
         <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
           <span>
             Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)}{" "}
-            of {total} reports
+            of {pluralize(total, "report")}
           </span>
           <div className="flex gap-2">
             <button

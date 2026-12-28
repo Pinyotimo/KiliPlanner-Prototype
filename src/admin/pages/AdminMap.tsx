@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pluralize } from "@/lib/plural";
 import type { Issue } from "../../types/issue";
 import type { IssueCategory, IssueStatus } from "../../types/issue";
 import { CATEGORY_LABELS } from "../../types/issue";
@@ -103,7 +104,7 @@ export default function AdminMapPage({ issues }: { issues: Issue[] }) {
             Reports on map
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {filteredIssues.length} reports shown
+            {pluralize(filteredIssues.length, "report")} shown
           </p>
           <div className="mt-4 space-y-2">
             {filteredIssues.map((issue) => (
