@@ -224,8 +224,13 @@ select id, nullif(reporter_name, ''), nullif(reporter_email, '')
 from public.issues
 where coalesce(reporter_name, '') <> '' or coalesce(reporter_email, '') <> ''
 on conflict (issue_id) do nothing;
+-- The estate check above would refuse this update on older rows outside the
+-- estate, so it is lifted for the update and put back straight after.
+alter table public.issues drop constraint if exists issues_inside_nyayo_estate;
 update public.issues set reporter_name = null, reporter_email = null
 where reporter_name is not null or reporter_email is not null;
+alter table public.issues add constraint issues_inside_nyayo_estate
+  check (public.nyayo_estate_contains(lat, lng)) not valid;
 
 -- 6. Role management ------------------------------------------------------
 -- Bootstrap the first admin in the SQL editor (runs as the owner):

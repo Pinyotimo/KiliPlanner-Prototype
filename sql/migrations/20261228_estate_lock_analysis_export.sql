@@ -29,6 +29,10 @@
 -- The app shows them as Reporter / Council / Admin.
 
 -- 0. Legacy statuses -----------------------------------------------------
+-- PR #25's NOT VALID check fires on any UPDATE of an older row outside the
+-- estate (the Kilimani pilot rows), so it is dropped first. Section 4 puts
+-- the rule back as a trigger that checks only new pins and moved pins.
+alter table public.issues drop constraint if exists issues_inside_nyayo_estate;
 -- Pilot rows still say open / in_progress / resolved / closed, so every
 -- counter in the app read 0 for them. Rewrite them to the pipeline statuses.
 -- Green Pin rows keep their status by trigger; this one-off rename is not a
