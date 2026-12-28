@@ -97,7 +97,6 @@ export default function ReportForm({
   const [residentLocation, setResidentLocation] = useState<GeolocationPosition | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [locationSkipped, setLocationSkipped] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -261,7 +260,6 @@ export default function ReportForm({
         },
       );
       setResidentLocation(location);
-      setLocationSkipped(false);
     } catch (error) {
       setLocationError(describeLocationError(error));
     } finally {
@@ -294,9 +292,9 @@ export default function ReportForm({
       return;
     }
 
-    if (step === 4 && !residentLocation && !locationSkipped) {
+    if (step === 4 && !residentLocation) {
       setServerError(
-        "Check your location, or choose to continue without checking it.",
+        "Use your current location first. Reports can only be sent from inside Nyayo Estate.",
       );
       return;
     }
@@ -396,34 +394,43 @@ export default function ReportForm({
       localStorage.setItem("kili_device_id", deviceId);
     }
 
-    const insertData = {
-      category: data.category,
-      description: data.description.trim(),
-      sub_detail: data.subDetail?.trim() || null,
-      lat,
-      lng,
-      address: data.address?.trim() || null,
-      reporter_name: data.reporterName?.trim() || null,
-      reporter_email: data.reporterEmail?.trim() || null,
-      photo_base64: data.photoBase64 || null,
-      photo_base64_second: data.photoBase64Second || null,
-      status: "UNVERIFIED",
-      upvotes: 1,
-      is_security_alert: isSecurityReport,
-      // The resident picks this. The form never guesses a time on a safety
-      // record, so there is no fallback value here.
-      unsafe_time: isSecurityReport ? data.unsafeTime || null : null,
-      device_id: deviceId,
-      // Links the report to a signed-in resident so it shows under
-      // "My reports" on any device. Anonymous reports stay anonymous.
-      ...(user ? { user_id: user.id } : {}),
-    };
+    if (!user) {
+      setServerError("Sign in to send a report. Reports are open to Nyayo Estate accounts only.");
+      setSubmitting(false);
+      return;
+    }
+    if (!residentLocation) {
+      setServerError("We need your current location to confirm you are in Nyayo Estate. Go back to the location step.");
+      setStep(4);
+      setSubmitting(false);
+      return;
+    }
 
+    // The database checks everything again: a signed-in account, a pin inside
+    // the estate wall, the reporter's own position in or beside the estate,
+    // photo format and size, and the per-account limits. See submit_report()
+    // in sql/migrations/20261228_estate_lock_analysis_export.sql.
     const { data: newIssue, error } = await supabase
-      .from("issues")
-      .insert(insertData)
-      .select()
-      .single();
+      .rpc("submit_report", {
+        p_category: data.category,
+        p_description: data.description.trim(),
+        p_lat: lat,
+        p_lng: lng,
+        p_reporter_lat: residentLocation.coords.latitude,
+        p_reporter_lng: residentLocation.coords.longitude,
+        p_reporter_accuracy_m: Math.round(residentLocation.coords.accuracy),
+        p_sub_detail: data.subDetail?.trim() || null,
+        p_address: data.address?.trim() || null,
+        p_photo: data.photoBase64 || null,
+        p_photo_second: data.photoBase64Second || null,
+        // The resident picks this. The form never guesses a time on a safety
+        // record, so there is no fallback value here.
+        p_unsafe_time: isSecurityReport ? data.unsafeTime || null : null,
+        p_reporter_name: data.reporterName?.trim() || null,
+        p_reporter_email: data.reporterEmail?.trim() || null,
+        p_device_id: deviceId,
+      })
+      .single<{ id: string }>();
 
     if (error) {
       setServerError(error.message || "The report could not be sent.");
@@ -439,7 +446,11 @@ export default function ReportForm({
         "kili_my_issue_ids",
         JSON.stringify([...stored, String(newIssue.id)]),
       );
-      dispatchEmailToAuthority(insertData, lat, lng);
+      dispatchEmailToAuthority(
+        { id: newIssue.id, category: data.category, is_security_alert: isSecurityReport, address: data.address?.trim() || null },
+        lat,
+        lng,
+      );
     }
     onSubmitted(String(newIssue?.id || ""));
   }
@@ -624,7 +635,7 @@ export default function ReportForm({
                   {...register("description")}
                 />
                 <p className="text-right text-[10px] text-muted-foreground">
-                  {description.length} / 500
+                  {description.length} / 280
                 </p>
               </Field>
             </div>
@@ -700,10 +711,10 @@ export default function ReportForm({
                 </p>
               </div>
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                This reads your device&apos;s position once and compares it with
-                the pin. It is not saved on the report and nobody sees it - it
-                only tells us whether the report was made from the spot it
-                describes.
+                Reports can only be sent from inside Nyayo Estate, so we read
+                your device&apos;s position once. It is never shown on the
+                public map or feed. Council and admin staff can see it, to
+                confirm the report came from the estate.
               </p>
 
               {locationError && (
@@ -754,18 +765,6 @@ export default function ReportForm({
                     : "Use my current location"}
               </Button>
 
-              {!residentLocation && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocationSkipped(true);
-                    setLocationError(null);
-                  }}
-                  className="w-full cursor-pointer text-[11px] font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                >
-                  Continue without checking my location
-                </button>
-              )}
             </div>
           )}
 

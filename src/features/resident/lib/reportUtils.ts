@@ -64,30 +64,33 @@ export function fileToCompressedDataUrl(
   });
 }
 
+/**
+ * Heads-up email to the estate office through Formspree.
+ *
+ * The email goes to a third party, so it carries only what an officer needs
+ * to find the report: its id, category, urgency and pin. No reporter name,
+ * email, description or photo - those stay in the database, behind sign-in.
+ */
 export async function dispatchEmailToAuthority(
-  issueData: any,
+  issueData: { id: string; category: string; is_security_alert?: boolean; address?: string | null },
   lat: number,
   lng: number,
 ) {
-  const EMAIL_GATEWAY_URL = "https://formspree.io/f/mzezzbav";
+  const EMAIL_GATEWAY_URL = import.meta.env.VITE_ALERT_EMAIL_ENDPOINT || "https://formspree.io/f/mzezzbav";
 
   try {
     await fetch(EMAIL_GATEWAY_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        subject: `🚨 KiliPlanner Alert: New ${issueData.category.toUpperCase()} Report`,
+        subject: `KiliPlanner: new ${issueData.category.replace(/_/g, " ")} report in Nyayo Estate`,
+        report_id: issueData.id,
         category: issueData.category,
-        urgency: issueData.is_security_alert
-          ? "HIGH - Security Risk"
-          : "Standard",
-        description: issueData.description,
+        urgency: issueData.is_security_alert ? "HIGH - Security" : "Standard",
         location_details: issueData.address || "Address not provided",
-        exact_coordinates: `${lat}, ${lng}`,
-        google_maps_link: `https://maps.google.com/?q=${lat},${lng}`,
-        reporter: issueData.reporter_name || "Anonymous Resident",
+        google_maps_link: `https://maps.google.com/?q=${lat.toFixed(5)},${lng.toFixed(5)}`,
         action_required:
-          "Please log into the KiliPlanner Official Dashboard to acknowledge and update the status of this ticket.",
+          "Sign in to the KiliPlanner council desk to read the report and update its status.",
       }),
     });
   } catch (error) {

@@ -679,6 +679,67 @@ Deno.serve(async (request) => {
         400,
       );
     }
+    const issueId = crypto.randomUUID();
+    let evidenceRecord: {
+      storagePath: string;
+      mimeType: string;
+      byteSize: number;
+      fileHash: string;
+      duplicateEvidence: boolean;
+      evidenceAnomalySignals: string[];
+      evidenceDistance: number;
+    } | null = null;
+    // Read before the risk scores below use it; uploaded only once the report is accepted.
+    let evidenceBytes: Uint8Array | null = null;
+
+    if (body.evidence) {
+      const evidence = decodeEvidence(body.evidence);
+      const fileHash = await sha256(evidence.bytes);
+      const { data: duplicateEvidence } = await admin
+        .from("report_evidence")
+        .select("id, issue_id, resident_id, created_at")
+        .eq("file_hash", fileHash)
+        .limit(1)
+        .maybeSingle();
+      const evidenceAnomalySignals: string[] = [];
+      if (duplicateEvidence) evidenceAnomalySignals.push("DUPLICATE_EVIDENCE");
+      if (
+        duplicateEvidence?.resident_id &&
+        duplicateEvidence.resident_id !== resident?.id
+      ) {
+        evidenceAnomalySignals.push("CROSS_RESIDENT_EVIDENCE");
+      }
+      const evidenceCapturedAt = body.evidenceCapturedAt
+        ? new Date(body.evidenceCapturedAt).getTime()
+        : NaN;
+      if (
+        !Number.isFinite(evidenceCapturedAt) ||
+        Math.abs(Date.now() - evidenceCapturedAt) > 15 * 60 * 1000
+      ) {
+        evidenceAnomalySignals.push("EVIDENCE_TIMESTAMP_MISMATCH");
+      }
+      const evidenceDistance = distanceInMeters(
+        body.evidenceCaptureLatitude ?? body.lat,
+        body.evidenceCaptureLongitude ?? body.lng,
+        body.lat,
+        body.lng,
+      );
+      if (evidenceDistance > categoryPolicy.allowed_radius_meters) {
+        evidenceAnomalySignals.push("EVIDENCE_LOCATION_FAR");
+      }
+      const storagePath = `${resident?.id ?? userData.user.id}/${issueId}.${evidence.mimeType.split("/")[1]}`;
+      evidenceBytes = evidence.bytes;
+      evidenceRecord = {
+        storagePath,
+        mimeType: evidence.mimeType,
+        byteSize: evidence.bytes.byteLength,
+        fileHash,
+        duplicateEvidence: Boolean(duplicateEvidence),
+        evidenceAnomalySignals,
+        evidenceDistance,
+      };
+    }
+
     const velocityScore = Math.min(
       100,
       velocitySignals.length * 35 + (residentVelocityCount ?? 0) * 10,
@@ -919,69 +980,14 @@ Deno.serve(async (request) => {
         });
       }
     }
-    const issueId = crypto.randomUUID();
-    let evidenceRecord: {
-      storagePath: string;
-      mimeType: string;
-      byteSize: number;
-      fileHash: string;
-      duplicateEvidence: boolean;
-      evidenceAnomalySignals: string[];
-      evidenceDistance: number;
-    } | null = null;
-
-    if (body.evidence) {
-      const evidence = decodeEvidence(body.evidence);
-      const fileHash = await sha256(evidence.bytes);
-      const { data: duplicateEvidence } = await admin
-        .from("report_evidence")
-        .select("id, issue_id, resident_id, created_at")
-        .eq("file_hash", fileHash)
-        .limit(1)
-        .maybeSingle();
-      const evidenceAnomalySignals: string[] = [];
-      if (duplicateEvidence) evidenceAnomalySignals.push("DUPLICATE_EVIDENCE");
-      if (
-        duplicateEvidence?.resident_id &&
-        duplicateEvidence.resident_id !== resident?.id
-      ) {
-        evidenceAnomalySignals.push("CROSS_RESIDENT_EVIDENCE");
-      }
-      const evidenceCapturedAt = body.evidenceCapturedAt
-        ? new Date(body.evidenceCapturedAt).getTime()
-        : NaN;
-      if (
-        !Number.isFinite(evidenceCapturedAt) ||
-        Math.abs(Date.now() - evidenceCapturedAt) > 15 * 60 * 1000
-      ) {
-        evidenceAnomalySignals.push("EVIDENCE_TIMESTAMP_MISMATCH");
-      }
-      const evidenceDistance = distanceInMeters(
-        body.evidenceCaptureLatitude ?? body.lat,
-        body.evidenceCaptureLongitude ?? body.lng,
-        body.lat,
-        body.lng,
-      );
-      if (evidenceDistance > categoryPolicy.allowed_radius_meters) {
-        evidenceAnomalySignals.push("EVIDENCE_LOCATION_FAR");
-      }
-      const storagePath = `${resident?.id ?? userData.user.id}/${issueId}.${evidence.mimeType.split("/")[1]}`;
+    if (evidenceRecord && evidenceBytes) {
       const { error: uploadError } = await admin.storage
         .from("report-evidence")
-        .upload(storagePath, evidence.bytes, {
-          contentType: evidence.mimeType,
+        .upload(evidenceRecord.storagePath, evidenceBytes, {
+          contentType: evidenceRecord.mimeType,
           upsert: false,
         });
       if (uploadError) throw new Error("Unable to upload evidence.");
-      evidenceRecord = {
-        storagePath,
-        mimeType: evidence.mimeType,
-        byteSize: evidence.bytes.byteLength,
-        fileHash,
-        duplicateEvidence: Boolean(duplicateEvidence),
-        evidenceAnomalySignals,
-        evidenceDistance,
-      };
     }
 
     const { data: issue, error: issueError } = await admin
@@ -997,6 +1003,7 @@ Deno.serve(async (request) => {
         accuracy_meters: body.accuracyMeters ?? null,
         status: "UNVERIFIED",
         is_verified_resident: true,
+        user_id: userData.user.id,
       })
       .select("id, status, created_at, is_verified_resident")
       .single();

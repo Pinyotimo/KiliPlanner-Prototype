@@ -135,12 +135,12 @@ export default function IssueEditForm({
           }
           rows={3}
           required
-          maxLength={500}
+          maxLength={280}
           aria-describedby="edit-description-hint"
           className="w-full resize-none rounded-lg border border-input bg-background p-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
         <p className="text-right text-[10px] text-muted-foreground">
-          {editForm.description.length} / 500
+          {editForm.description.length} / 280
         </p>
       </Field>
 
