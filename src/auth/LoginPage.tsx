@@ -7,8 +7,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeSwitcher } from "@/theme/ThemeSwitcher";
 import { supabase } from "@/lib/supabaseClient";
+import { cn } from "@/lib/utils";
 import { recordConsoleActivity } from "@/admin/lib/auditLog";
-import { ROLE_LABELS, roleAllows, useAuth, type AppRole } from "./AuthProvider";
+import { ROLE_HOME, ROLE_LABELS, roleAllows, useAuth, type AppRole } from "./AuthProvider";
 
 /** Only same-site paths are accepted as a place to return to. */
 function safeNext(raw: string | null): string {
@@ -25,21 +26,45 @@ function requiredRoleFor(next: string): AppRole | null {
 function Field({
   id,
   label,
+  type,
   ...props
 }: React.ComponentProps<typeof Input> & { id: string; label: string }) {
+  // Passwords get a Show / Hide button: typing a password blind on a phone
+  // keyboard is the most common reason a sign-in fails.
+  const [reveal, setReveal] = useState(false);
+  const isPassword = type === "password";
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
       </label>
-      <Input id={id} {...props} />
+      <div className="relative">
+        <Input
+          id={id}
+          type={isPassword && reveal ? "text" : type}
+          className={cn("h-11 text-base sm:h-10 sm:text-sm", isPassword && "pr-16")}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setReveal((value) => !value)}
+            aria-controls={id}
+            aria-pressed={reveal}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {reveal ? "Hide" : "Show"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function LoginPage() {
   const params = new URLSearchParams(window.location.search);
-  const next = safeNext(params.get("next"));
+  const askedFor = params.get("next");
+  const next = safeNext(askedFor);
   const updatingPassword = params.get("mode") === "update-password";
   const needed = requiredRoleFor(next);
   const auth = useAuth();
@@ -55,8 +80,13 @@ export default function LoginPage() {
   // Already signed in with the right role: carry on to where they were going.
   useEffect(() => {
     if (auth.loading || !auth.user || updatingPassword) return;
+    // With no page asked for, each role starts on its own desk.
+    if (!askedFor) {
+      window.location.replace(ROLE_HOME[auth.role ?? "resident"]);
+      return;
+    }
     if (!needed || roleAllows(auth.role, [needed])) window.location.replace(next);
-  }, [auth.loading, auth.user, auth.role, needed, next, updatingPassword]);
+  }, [auth.loading, auth.user, auth.role, needed, next, askedFor, updatingPassword]);
 
   async function run(action: () => Promise<{ error: string | null; info?: string }>) {
     setBusy(true);
@@ -129,17 +159,17 @@ export default function LoginPage() {
               {updatingPassword
                 ? "Choose a new password"
                 : needed === "admin"
-                  ? "Planner sign-in"
+                  ? "Admin sign-in"
                   : needed === "official"
-                    ? "Officials sign-in"
+                    ? "Council sign-in"
                     : "Sign in to KiliPlanner"}
             </CardTitle>
             <CardDescription>
               {updatingPassword
                 ? "Enter a new password for your account."
                 : needed
-                  ? `This area is for ${needed === "admin" ? "planners" : "estate officials"}. Sign in with the account your administrator approved.`
-                  : "Residents can follow their reports and get updates. You can still report without an account."}
+                  ? `This area is for ${needed === "admin" ? "admins" : "council staff"}. Sign in with the account your admin approved.`
+                  : "Reporters need an account to send a report from inside Nyayo Estate. Council and admin staff sign in here too."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -190,7 +220,7 @@ export default function LoginPage() {
               </form>
             ) : (
               <Tabs className="flex! flex-col! gap-2" value={tab} onValueChange={(value) => { setTab(String(value)); setError(null); setInfo(null); }}>
-                <TabsList className="grid! h-auto! w-full! grid-cols-3">
+                <TabsList className="mb-2 grid! h-auto! w-full! grid-cols-3">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
                   <TabsTrigger value="link">Email link</TabsTrigger>
                   <TabsTrigger value="signup" disabled={Boolean(needed)}>New account</TabsTrigger>

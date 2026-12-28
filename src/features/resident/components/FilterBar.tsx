@@ -27,6 +27,8 @@ interface FilterBarProps {
   onCategoryChange: (cat: IssueCategory | "all") => void;
   selectedStatus: IssueStatus | "all";
   onStatusChange: (status: IssueStatus | "all") => void;
+  /** The feed filters kinds with its row of circles, so it hides the pills. */
+  hideCategories?: boolean;
 }
 
 const STATUS_OPTIONS: {
@@ -35,7 +37,7 @@ const STATUS_OPTIONS: {
   icon: typeof Clock3;
   className?: string;
 }[] = [
-  { value: "all", label: "All Statuses", icon: CircleDot },
+  { value: "all", label: "All statuses", icon: CircleDot },
   { value: "UNVERIFIED", label: "Under verification", icon: Clock3 },
   { value: "UNDER_REVIEW", label: "Under review", icon: AlertCircle },
   { value: "CORROBORATED", label: "Corroborated", icon: CheckCircle2 },
@@ -49,6 +51,7 @@ export default function FilterBar({
   onCategoryChange,
   selectedStatus,
   onStatusChange,
+  hideCategories = false,
 }: FilterBarProps) {
   const hasActiveFilters = selectedCategory !== "all" || selectedStatus !== "all";
 
@@ -58,9 +61,14 @@ export default function FilterBar({
   };
 
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-3 rounded-xl border border-border bg-card/85 p-3 shadow-lifted backdrop-blur-md md:flex-row md:items-center md:justify-between">
+    <div
+      className={cn(
+        "flex w-full max-w-4xl flex-col gap-3 rounded-xl border border-border bg-card/85 p-3 shadow-lifted backdrop-blur-md md:flex-row md:items-center md:justify-between",
+        hideCategories && "border-0 bg-transparent p-0 shadow-none backdrop-blur-none md:justify-end",
+      )}
+    >
       {/* Category pills */}
-      <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none">
+      <div className={cn("flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none", hideCategories && "hidden")}>
         <div className="flex shrink-0 items-center gap-1.5 pr-1 text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5" />
           <span className="hidden text-xs font-medium sm:inline">Filter:</span>
@@ -77,7 +85,7 @@ export default function FilterBar({
               : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground",
           )}
         >
-          All Categories
+          All kinds
         </button>
 
         {(Object.keys(CATEGORY_LABELS) as IssueCategory[]).map((key) => {
@@ -116,7 +124,14 @@ export default function FilterBar({
       </div>
 
       {/* Status + reset */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2 md:border-l md:border-t-0 md:pl-3 md:pt-0">
+      <div
+        className={cn(
+          "flex shrink-0 items-center justify-between gap-2",
+          hideCategories
+            ? "w-full"
+            : "border-t border-border pt-2 md:border-l md:border-t-0 md:pl-3 md:pt-0",
+        )}
+      >
         {hasActiveFilters && (
           <Button
             variant="ghost"
@@ -139,7 +154,9 @@ export default function FilterBar({
             onValueChange={(val) => onStatusChange(val as IssueStatus | "all")}
           >
             <SelectTrigger className="h-8 w-40 cursor-pointer text-xs">
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue placeholder="All statuses">
+                {(value: string) => STATUS_OPTIONS.find((option) => option.value === value)?.label ?? "All statuses"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent className="z-30 rounded-xl">
               {STATUS_OPTIONS.map(({ value, label, icon: Icon }) => (

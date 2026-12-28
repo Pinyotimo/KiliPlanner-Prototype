@@ -20,6 +20,36 @@ export type IssueStatus =
   | "VERIFIED"
   | "RESOLVED";
 
+const LEGACY_STATUS: Record<string, IssueStatus> = {
+  open: "UNVERIFIED",
+  pending: "UNVERIFIED",
+  in_progress: "UNDER_REVIEW",
+  "in-progress": "UNDER_REVIEW",
+  resolved: "RESOLVED",
+  closed: "RESOLVED",
+  fixed: "RESOLVED",
+  rejected: "REJECTED",
+};
+
+/**
+ * One status vocabulary for every screen. Rows from the Kilimani pilot still
+ * carry lower-case statuses ("open", "in_progress", "closed"), which made the
+ * feed say "Open" while every counter said 0. They are read as the matching
+ * pipeline status; the estate-lock migration also rewrites them in the table.
+ */
+export function canonicalStatus(raw: string | null | undefined): IssueStatus {
+  const value = String(raw ?? "").trim();
+  const upper = value.toUpperCase();
+  if (["UNVERIFIED", "UNDER_REVIEW", "CORROBORATED", "REJECTED", "VERIFIED", "RESOLVED"].includes(upper)) {
+    return upper as IssueStatus;
+  }
+  return LEGACY_STATUS[value.toLowerCase()] ?? "UNVERIFIED";
+}
+
+export function normalizeIssue<T extends { status?: string | null }>(issue: T): T & { status: IssueStatus } {
+  return { ...issue, status: canonicalStatus(issue.status) };
+}
+
 export interface Issue {
   id: string;
   category: IssueCategory;

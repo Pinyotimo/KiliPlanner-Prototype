@@ -1,61 +1,61 @@
 import { supabase } from "@/lib/supabaseClient";
 import type { Issue } from "@/types/issue";
 import type { IssueStatus } from "@/types/issue";
+import { normalizeIssue } from "@/types/issue";
 
-// Fetch issues assigned to a specific official or department
-export async function getAssignedIssues(officialId?: string) {
-  let query = supabase
+/** Every report council can see. The desk splits it into "mine" and the rest. */
+export async function getAssignedIssues(_officialId?: string) {
+  const { data, error } = await supabase
     .from("issues")
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (officialId) {
-    // query = query.eq("assigned_to", officialId);
-  }
-
-  const { data, error } = await query;
-
   if (error) {
-    console.error("Error fetching assigned issues:", error);
+    console.error("Error fetching issues:", error);
     throw error;
   }
 
-  return data as Issue[];
+  return (data as Issue[]).map(normalizeIssue);
 }
 
-// Update status and optional official notes for an issue
+/**
+ * Save council's work on a report.
+ *
+ * A status change goes through transition_report_state(), which checks the
+ * allowed next step for the role and writes the audit trail. Notes and the
+ * assignee are plain columns council may change (the update guard in the
+ * database refuses anything else).
+ */
 export async function updateIssueStatus(
   issueId: string | number,
-  status: IssueStatus | "open" | "in_progress" | "resolved" | "closed",
+  status: IssueStatus,
   officialNotes?: string,
+  options: { currentStatus?: IssueStatus; assignTo?: string | null } = {},
 ) {
-  const { data: issue, error: issueLookupError } = await supabase
-    .from("issues")
-    .select("category")
-    .eq("id", issueId)
-    .single();
-
-  if (issueLookupError) throw issueLookupError;
-
-  if (issue?.category === "green_project") {
-    throw new Error(
-      "Green Pin project statuses cannot be changed by officials.",
-    );
+  if (options.currentStatus && status !== options.currentStatus) {
+    const { error: transitionError } = await supabase.rpc("transition_report_state", {
+      target_report_id: issueId,
+      next_state: status,
+      transition_reason: officialNotes?.trim() || null,
+    });
+    if (transitionError) throw transitionError;
   }
+
+  const patch: Record<string, unknown> = {
+    official_notes: officialNotes?.trim() || null,
+    updated_at: new Date().toISOString(),
+  };
+  if (options.assignTo !== undefined) patch.assigned_to = options.assignTo;
 
   const { data, error } = await supabase
     .from("issues")
-    .update({
-      status,
-      official_notes: officialNotes ?? null,
-      updated_at: new Date().toISOString(),
-    })
+    .update(patch)
     .eq("id", issueId)
     .select()
     .single();
 
   if (error) {
-    console.error("Error updating issue status:", error.message, error.details);
+    console.error("Error updating issue:", error.message, error.details);
     throw error;
   }
 

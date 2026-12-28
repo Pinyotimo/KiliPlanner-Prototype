@@ -21,10 +21,17 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         variant="outline"
         size="sm"
         className="h-9"
-        onClick={() => window.location.assign(`/login?next=${encodeURIComponent(here)}`)}
+        title="Sign in"
+        onClick={() =>
+          // From the landing page each role goes to its own desk; elsewhere,
+          // come back to the page you were on.
+          window.location.assign(
+            window.location.pathname === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`,
+          )
+        }
       >
         <LogIn className="h-4 w-4" aria-hidden="true" />
-        <span className={compact ? "sr-only" : "hidden sm:inline"}>Sign in</span>
+        <span className={compact ? "sr-only lg:not-sr-only" : "hidden sm:inline"}>Sign in</span>
       </Button>
     );
   }
@@ -63,13 +70,13 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         {roleAllows(auth.role, ["official"]) && (
           <DropdownMenuItem onClick={() => window.location.assign("/officials")}>
             <ClipboardList className="h-4 w-4" aria-hidden="true" />
-            Officials desk
+            Council desk
           </DropdownMenuItem>
         )}
         {roleAllows(auth.role, ["admin"]) && (
           <DropdownMenuItem onClick={() => window.location.assign("/planner")}>
             <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-            Planner console
+            Admin console
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

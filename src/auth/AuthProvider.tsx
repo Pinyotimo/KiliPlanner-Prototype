@@ -11,12 +11,17 @@ import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 
 /**
- * The three roles the estate works with.
+ * The three roles the estate works with. The stored names stay as they are
+ * in the database; people see the labels.
  *
- * - resident: anyone with an account. Can report, endorse and follow
- *   their own reports.
- * - official: estate or county staff who work on assigned reports.
- * - admin: planners who run the console, triage and assign.
+ * - resident ("Reporter"): anyone with an account. Can report from inside
+ *   the estate, back and comment on reports, and edit their own while
+ *   unverified.
+ * - official ("Council"): county or estate staff. Work the reports: status,
+ *   notes, assignment, insights and exports. Cannot rewrite what a
+ *   resident reported.
+ * - admin ("Admin"): runs the console. Everything council can do, plus
+ *   roles, settings, deletes and the audit log.
  *
  * The role is read ONLY from app_metadata, which only the server (service
  * role or the set_user_role SQL function) can write. user_metadata is
@@ -25,9 +30,38 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabaseClient";
 export type AppRole = "resident" | "official" | "admin";
 
 export const ROLE_LABELS: Record<AppRole, string> = {
-  resident: "Resident",
-  official: "Official",
-  admin: "Planner (admin)",
+  resident: "Reporter",
+  official: "Council",
+  admin: "Admin",
+};
+
+/** Where each role starts after signing in, when no other page was asked for. */
+export const ROLE_HOME: Record<AppRole, string> = {
+  resident: "/app",
+  official: "/officials",
+  admin: "/planner",
+};
+
+/** What each role can do, in plain words. Shown on the roles page and sign-in. */
+export const ROLE_CAPABILITIES: Record<AppRole, string[]> = {
+  resident: [
+    "Report problems from inside Nyayo Estate",
+    "Back and comment on neighbours' reports",
+    "Edit or delete your own report while it is unverified",
+    "Follow your reports and saved posts",
+  ],
+  official: [
+    "Everything a reporter can see",
+    "Change status, add council notes, take or assign work",
+    "Read report analysis and insights",
+    "Export reports to CSV or Google Sheets",
+  ],
+  admin: [
+    "Everything council can do",
+    "Give accounts the reporter, council or admin role",
+    "Edit any report, delete reports, change estate settings",
+    "Read the audit log and system health",
+  ],
 };
 
 export function roleFromUser(user: User | null | undefined): AppRole | null {

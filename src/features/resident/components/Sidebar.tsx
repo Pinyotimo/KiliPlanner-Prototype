@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useCollapsedRail } from "@/lib/useCollapsedRail";
 import {
   Map,
   LayoutList,
@@ -12,6 +13,9 @@ import {
   ClipboardList,
   LogIn,
   FlaskConical,
+  Bookmark,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { ROLE_LABELS, roleAllows, useAuth } from "@/auth/AuthProvider";
 import type { LucideIcon } from "lucide-react";
@@ -23,6 +27,7 @@ export type NavTab =
   | "map"
   | "feed"
   | "mine"
+  | "saved"
   | "analytics"
   | "notifications"
   | "about";
@@ -56,6 +61,8 @@ const ELSEWHERE_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
  * off-canvas on small screens, and a transformed ancestor would trap a
  * fixed-position link with it.
  */
+const COLLAPSED_KEY = "kili_sidebar_collapsed";
+
 const SKIP_LINK_CLASS =
   "fixed left-3 top-3 z-[100] -translate-y-24 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-floating transition-transform focus:translate-y-0";
 
@@ -80,6 +87,8 @@ export default function Sidebar({
   const asideRef = useRef<HTMLElement>(null);
   const isDocked = useMediaQuery("(min-width: 768px)");
   const offCanvas = !isDocked && !isOpen;
+  // On a laptop or desktop the rail can fold down to icons.
+  const { collapsed, toggle: toggleCollapsed } = useCollapsedRail(COLLAPSED_KEY, isDocked);
 
   // A drawer that is translated off screen must not keep its links in the
   // tab order, so it is made inert until it is on screen again.
@@ -115,6 +124,7 @@ export default function Sidebar({
     { id: "feed", label: "Community feed", icon: LayoutList, count: openCount },
     { id: "map", label: "Estate map", icon: Map, count: 0 },
     { id: "mine", label: "My reports", icon: UserRound, count: 0 },
+    { id: "saved", label: "Saved", icon: Bookmark, count: 0 },
     { id: "analytics", label: "Insights", icon: BarChart3, count: 0 },
     { id: "notifications", label: "Alerts", icon: Bell, count: 0 },
     { id: "about", label: "About", icon: Info, count: 0 },
@@ -122,6 +132,7 @@ export default function Sidebar({
 
   const itemClass = cn(
     "group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+    collapsed && "justify-center px-0",
     "text-inverse-muted hover:bg-inverse-raised hover:text-inverse-foreground",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse",
   );
@@ -153,25 +164,50 @@ export default function Sidebar({
       <aside
         ref={asideRef}
         className={cn(
-          "fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-inverse-border bg-inverse text-inverse-foreground transition-transform duration-300 ease-out md:translate-x-0 md:static md:z-auto",
+          "fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-inverse-border bg-inverse text-inverse-foreground transition-[transform,width] duration-300 ease-out md:translate-x-0 md:static md:z-auto",
+          collapsed && "md:w-[4.25rem]",
           isOpen ? "translate-x-0 shadow-floating" : "-translate-x-full",
         )}
         aria-label="Resident navigation"
       >
-        {/* Header - the app's home is /app, the landing page is the root */}
-        <div className="flex min-h-16 items-center justify-between border-b border-inverse-border px-4">
-          <a
-            href="/app"
-            className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
+        {/* Header. On a laptop the top bar already shows the brand, so the
+            rail shows only its fold button; the phone drawer shows the brand. */}
+        <div
+          className={cn(
+            "flex items-center justify-between border-b border-inverse-border px-4",
+            isDocked ? "min-h-11" : "min-h-16",
+            collapsed && "justify-center px-2",
+          )}
+        >
+          {isDocked ? (
+            !collapsed && (
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">Menu</p>
+            )
+          ) : (
+            <a
+              href="/app"
+              className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">
+                KiliPlanner
+              </p>
+              <p className="mt-0.5 truncate text-lg font-semibold tracking-tight">
+                Nyayo Estate
+              </p>
+              <p className="text-[11px] text-inverse-muted">Embakasi, Nairobi</p>
+            </a>
+          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggleCollapsed}
+            className="hidden text-inverse-muted hover:bg-inverse-raised hover:text-inverse-foreground md:inline-flex"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={`${collapsed ? "Expand" : "Collapse"} sidebar (Ctrl+B)`}
           >
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">
-              KiliPlanner
-            </p>
-            <p className="mt-0.5 truncate text-lg font-semibold tracking-tight">
-              Nyayo Estate
-            </p>
-            <p className="text-[11px] text-inverse-muted">Embakasi, Nairobi</p>
-          </a>
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -185,7 +221,7 @@ export default function Sidebar({
 
         {/* Navigation */}
         <nav
-          className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3"
+          className={cn("min-h-0 flex-1 space-y-1 overflow-y-auto p-3", collapsed && "px-2")}
           aria-label="Main navigation"
         >
           {appNav.map((item) => {
@@ -200,6 +236,7 @@ export default function Sidebar({
                   onClose();
                 }}
                 aria-current={isActive ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
                 className={cn(
                   itemClass,
                   isActive &&
@@ -214,8 +251,8 @@ export default function Sidebar({
                       : "text-inverse-muted group-hover:text-inverse-foreground",
                   )}
                 />
-                <span className="truncate">{item.label}</span>
-                {item.count > 0 && (
+                <span className={cn("truncate", collapsed && "sr-only")}>{item.label}</span>
+                {item.count > 0 && !collapsed && (
                   <span
                     className={cn(
                       "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
@@ -233,7 +270,7 @@ export default function Sidebar({
         </nav>
 
         {/* Estate progress */}
-        <div className="space-y-2 px-3 pb-3">
+        <div className={cn("space-y-2 px-3 pb-3", collapsed && "hidden")}>
           {showingSample && (
             <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] leading-snug text-inverse-foreground">
               <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -265,28 +302,28 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Staff consoles, shown only to the roles that can open them */}
+        {/* Staff desks, shown only to the roles that can open them */}
         {roleAllows(auth.role, ["official"]) && (
-          <div className="space-y-1 border-t border-inverse-border px-3 py-3">
-            <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
+          <div className={cn("space-y-1 border-t border-inverse-border px-3 py-3", collapsed && "px-2")}>
+            <p className={cn("px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted", collapsed && "sr-only")}>
               Staff
             </p>
-            <a href="/officials" className={itemClass}>
+            <a href="/officials" className={itemClass} title={collapsed ? "Council desk" : undefined}>
               <ClipboardList className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
-              <span className="truncate">Officials desk</span>
+              <span className={cn("truncate", collapsed && "sr-only")}>Council desk</span>
             </a>
             {roleAllows(auth.role, ["admin"]) && (
-              <a href="/planner" className={itemClass}>
+              <a href="/planner" className={itemClass} title={collapsed ? "Admin console" : undefined}>
                 <LayoutDashboard className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
-                <span className="truncate">Planner console</span>
+                <span className={cn("truncate", collapsed && "sr-only")}>Admin console</span>
               </a>
             )}
           </div>
         )}
 
-        {/* Elsewhere - the public front door, where a role is chosen */}
-        <div className="space-y-1 border-t border-inverse-border px-3 py-3">
-          <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
+        {/* Elsewhere - the public front door */}
+        <div className={cn("space-y-1 border-t border-inverse-border px-3 py-3", collapsed && "px-2")}>
+          <p className={cn("px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted", collapsed && "sr-only")}>
             Elsewhere
           </p>
           {ELSEWHERE_LINKS.map((link) => {
@@ -298,25 +335,29 @@ export default function Sidebar({
                 onClick={onClose}
                 className={itemClass}
                 aria-label={link.label}
+                title={collapsed ? link.label : undefined}
               >
                 <Icon
                   className="h-4.5 w-4.5 shrink-0 text-inverse-muted transition-colors group-hover:text-inverse-foreground"
                   aria-hidden="true"
                 />
-                <span className="truncate">{link.label}</span>
+                <span className={cn("truncate", collapsed && "sr-only")}>{link.label}</span>
               </a>
             );
           })}
         </div>
 
         {/* Account */}
-        <div className="border-t border-inverse-border px-3 py-3">
+        <div className={cn("border-t border-inverse-border px-3 py-3", collapsed && "px-2")}>
           {auth.user ? (
-            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+            <div className={cn("flex items-center gap-2.5 rounded-lg px-2 py-1.5", collapsed && "flex-col px-0")}>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                title={collapsed ? `${auth.displayName} (${ROLE_LABELS[auth.role ?? "resident"]})` : undefined}
+              >
                 {(auth.displayName ?? "?").charAt(0).toUpperCase()}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className={cn("min-w-0 flex-1", collapsed && "sr-only")}>
                 <span className="block truncate text-sm font-semibold">{auth.displayName}</span>
                 <span className="block truncate text-[11px] text-inverse-muted">{ROLE_LABELS[auth.role ?? "resident"]}</span>
               </span>
@@ -329,14 +370,16 @@ export default function Sidebar({
               </button>
             </div>
           ) : (
-            <a href="/login?next=%2Fapp" className={itemClass}>
+            <a href="/login?next=%2Fapp" className={itemClass} title={collapsed ? "Sign in" : undefined}>
               <LogIn className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
-              <span className="truncate">Sign in or create an account</span>
+              <span className={cn("truncate", collapsed && "sr-only")}>Sign in or sign up</span>
             </a>
           )}
-          <p className="mt-2 px-2 text-[10px] leading-snug text-inverse-muted">
-            KiliPlanner for Nyayo Estate. Boundary &copy; OpenStreetMap contributors.
-          </p>
+          {!collapsed && (
+            <p className="mt-2 px-2 text-[10px] leading-snug text-inverse-muted">
+              KiliPlanner for Nyayo Estate. Boundary &copy; OpenStreetMap contributors.
+            </p>
+          )}
         </div>
       </aside>
 

@@ -26,6 +26,9 @@ import {
 } from "../../lib/notificationStorage";
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "../../theme/ThemeSwitcher";
+import { useAuth } from "@/auth/AuthProvider";
+import ReportsWorkspace from "@/features/reports/ReportsWorkspace";
+import type { OfficialView } from "../components/OfficialSidebar";
 
 interface OfficialDashboardProps {
   officialId: string;
@@ -37,9 +40,9 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
   const [issues, setIssues] = useState<OfficialIssue[]>([]);
   const [filter, setFilter] = useState<string>("all");
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeView, setActiveView] = useState<"issues" | "notifications">(
-    "issues",
-  );
+  const [activeView, setActiveView] = useState<OfficialView>("issues");
+  const { role } = useAuth();
+  const [scope, setScope] = useState<"mine" | "all">("all");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [newIssueNotifications, setNewIssueNotifications] = useState<
     OfficialIssue[]
@@ -57,17 +60,9 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
     setLoading(true);
     try {
       const data = (await getAssignedIssues(officialId)).filter(isInsideEstate);
-      if (data && data.length > 0) {
-        setIssues(data as OfficialIssue[]);
-      } else {
-        const { data: allData, error } = await supabase
-          .from("issues")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (!error && allData) {
-          setIssues((allData as OfficialIssue[]).filter(isInsideEstate));
-        }
-      }
+      setIssues(data as OfficialIssue[]);
+      // Start on "Assigned to me" when there is anything assigned.
+      if (data.some((issue) => issue.assigned_to === officialId)) setScope("mine");
     } catch (err) {
       console.error("Failed to load issues:", err);
     } finally {
@@ -148,43 +143,45 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
     issueId: string,
     status: IssueStatus,
     notes: string,
+    options: { currentStatus: IssueStatus; assignTo?: string | null },
   ) => {
     const issue = issues.find((item) => String(item.id) === String(issueId));
-    if (issue?.category === "green_project") {
-      return;
-    }
+    // Green Pin ideas keep their status; only the notes change.
+    const nextStatus = issue?.category === "green_project" ? options.currentStatus : status;
 
-    try {
-      await updateOfficialIssueStatus(issueId, status, notes);
+    // Errors go back to the card, which shows them next to the Save button.
+    await updateOfficialIssueStatus(issueId, nextStatus, notes, options);
 
-      setIssues((prevIssues) =>
-        prevIssues.map((item) =>
-          String(item.id) === String(issueId)
-            ? ({ ...item, status, official_notes: notes } as OfficialIssue)
-            : item,
-        ),
-      );
+    setIssues((prevIssues) =>
+      prevIssues.map((item) =>
+        String(item.id) === String(issueId)
+          ? ({
+              ...item,
+              status: nextStatus,
+              official_notes: notes,
+              ...(options.assignTo !== undefined ? { assigned_to: options.assignTo } : {}),
+            } as OfficialIssue)
+          : item,
+      ),
+    );
 
-      window.dispatchEvent(
-        new CustomEvent("planner-issue-updated", {
-          detail: { id: issueId, status },
-        }),
-      );
-    } catch (err) {
-      console.error("Failed to update issue:", err);
-      alert(
-        "Failed to update status in database. Please verify RLS permissions.",
-      );
-    }
+    window.dispatchEvent(
+      new CustomEvent("planner-issue-updated", {
+        detail: { id: issueId, status: nextStatus },
+      }),
+    );
   };
 
+  const mineCount = issues.filter((issue) => issue.assigned_to === officialId).length;
+  const scopedIssues = scope === "mine" ? issues.filter((issue) => issue.assigned_to === officialId) : issues;
+
   const sortedAndFilteredIssues = useMemo(() => {
-    const filtered = issues.filter((issue) => {
+    const filtered = scopedIssues.filter((issue) => {
       if (filter === "all") return true;
       if (filter === "security") {
         return issue.is_security_alert || issue.category === "security";
       }
-      return issue.status === filter;
+      return (STATUS_GROUPS[filter] ?? []).includes(issue.status);
     });
 
     return [...filtered].sort((a, b) => {
@@ -196,12 +193,12 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
     });
-  }, [issues, filter]);
+  }, [scopedIssues, filter]);
 
-  const countByStatus = (status: string) =>
-    issues.filter((i) => i.status === status).length;
+  const countByStatus = (group: string) =>
+    scopedIssues.filter((i) => (STATUS_GROUPS[group] ?? []).includes(i.status)).length;
 
-  const countSecurity = issues.filter(
+  const countSecurity = scopedIssues.filter(
     (i) => i.is_security_alert || i.category === "security",
   ).length;
 
@@ -239,11 +236,11 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                Official Workstation
+                Council desk
               </h1>
               <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                Manage, triage, and resolve infrastructure reports assigned to
-                your department.
+                Review, take and close Nyayo Estate reports. Notes you add are
+                shown to residents.
               </p>
             </div>
           </div>
@@ -268,7 +265,7 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                 )}
               >
                 <Layers className="h-4 w-4" aria-hidden="true" />
-                <span>Issues ({issues.length})</span>
+                <span>Reports ({issues.length})</span>
               </button>
               <button
                 type="button"
@@ -297,7 +294,9 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
           </div>
         </div>
 
-        {activeView === "notifications" ? (
+        {activeView === "reports" ? (
+          <ReportsWorkspace issues={issues as unknown as Issue[]} audience="council" />
+        ) : activeView === "notifications" ? (
           <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
             <NotificationList
               issues={issues as unknown as Issue[]}
@@ -325,8 +324,8 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                 a supporting cue rather than the only signal. */}
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
               <MetricTile
-                label="Total Assigned"
-                value={issues.length}
+                label={scope === "mine" ? "Assigned to you" : "All reports"}
+                value={scopedIssues.length}
                 icon={<Layers className="h-4 w-4" aria-hidden="true" />}
                 tone="neutral"
               />
@@ -337,24 +336,46 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                 tone="danger"
               />
               <MetricTile
-                label="Open Reports"
-                value={countByStatus("open")}
+                label="Waiting"
+                value={countByStatus("waiting")}
                 icon={<Clock3 className="h-4 w-4" aria-hidden="true" />}
                 tone="warning"
               />
               <MetricTile
-                label="In Progress"
-                value={countByStatus("in_progress")}
+                label="In work"
+                value={countByStatus("in_work")}
                 icon={<AlertCircle className="h-4 w-4" aria-hidden="true" />}
                 tone="primary"
               />
               <MetricTile
-                label="Resolved"
-                value={countByStatus("resolved")}
+                label="Fixed"
+                value={countByStatus("fixed")}
                 icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
                 tone="success"
                 className="col-span-2 sm:col-span-1"
               />
+            </div>
+
+            {/* Whose reports */}
+            <div role="tablist" aria-label="Whose reports" className="flex w-fit gap-1 rounded-xl border border-border bg-muted/60 p-1">
+              {([
+                ["mine", `Assigned to me (${mineCount})`],
+                ["all", `Whole estate (${issues.length})`],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === value}
+                  onClick={() => setScope(value)}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold",
+                    scope === value ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             {/* Filter pills */}
@@ -363,14 +384,7 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                 <Filter className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Filter Status:</span>
               </div>
-              {[
-                "all",
-                "security",
-                "open",
-                "in_progress",
-                "resolved",
-                "closed",
-              ].map((statusKey) => {
+              {Object.keys(FILTER_LABELS).map((statusKey) => {
                 const isSelected = filter === statusKey;
                 const isSecTab = statusKey === "security";
                 return (
@@ -388,7 +402,7 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                         : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    {isSecTab ? "Security Only" : statusKey.replace("_", " ")}
+                    {FILTER_LABELS[statusKey]}
                   </button>
                 );
               })}
@@ -420,6 +434,8 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
                   <IssueStatusCard
                     key={issue.id}
                     issue={issue}
+                    currentUserId={officialId || undefined}
+                    isAdmin={role === "admin"}
                     onUpdateStatus={handleStatusUpdate}
                   />
                 ))}
@@ -431,6 +447,25 @@ export const OfficialDashboard: React.FC<OfficialDashboardProps> = ({
       </div>
     </div>
   );
+};
+
+// ------------------------------------------------------------------ filters
+
+/** Status pills, grouped the way council talks about the work. */
+const STATUS_GROUPS: Record<string, string[]> = {
+  waiting: ["UNVERIFIED"],
+  in_work: ["UNDER_REVIEW", "CORROBORATED", "VERIFIED"],
+  fixed: ["RESOLVED"],
+  rejected: ["REJECTED"],
+};
+
+const FILTER_LABELS: Record<string, string> = {
+  all: "All",
+  security: "Security only",
+  waiting: "Waiting",
+  in_work: "In work",
+  fixed: "Fixed",
+  rejected: "Rejected",
 };
 
 // ------------------------------------------------------------------ metric tile

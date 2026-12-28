@@ -109,7 +109,7 @@ export const reportSchema = z
     description: z
       .string()
       .min(5, "Say what you can see - at least 5 characters.")
-      .max(500, "Description cannot exceed 500 characters."),
+      .max(280, "Keep it under 280 characters."),
     subDetail: z.string().max(120, "Keep the landmark under 120 characters.").optional(),
     address: z.string().max(150, "Address is too long.").optional(),
     reporterName: z.string().max(100, "Name is too long.").optional(),

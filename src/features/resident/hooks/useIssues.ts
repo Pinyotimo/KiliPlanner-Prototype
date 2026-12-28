@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from "../../../lib/supabaseClient";
 import { SAMPLE_ISSUES } from "../../../data/sampleIssues";
 import { isInsideEstate } from "../../../lib/estate";
 import type { Issue, IssueCategory, IssueStatus } from "../../../types/issue";
+import { canonicalStatus, normalizeIssue } from "../../../types/issue";
 import { deleteIssue as deleteIssueRecord } from "../lib/deleteIssue";
 import { editIssue } from "../lib/editIssue";
 
@@ -32,7 +33,7 @@ export function useIssues({
   const [issues, setIssues] = useState<Issue[]>(() => {
     try {
       const cached = localStorage.getItem(CACHE_KEY);
-      return cached ? JSON.parse(cached) : [];
+      return cached ? (JSON.parse(cached) as Issue[]).map(normalizeIssue) : [];
     } catch (e) {
       console.error("Failed to parse cached issues", e);
       return [];
@@ -98,8 +99,9 @@ export function useIssues({
         return SAMPLE_ISSUES;
       });
     } else if (data) {
-      setIssues(data as Issue[]);
-      localStorage.setItem(CACHE_KEY, JSON.stringify(data)); // Force cache update
+      const normalized = (data as Issue[]).map(normalizeIssue);
+      setIssues(normalized);
+      localStorage.setItem(CACHE_KEY, JSON.stringify(normalized)); // Force cache update
       setLastUpdatedAt(new Date().toISOString());
       setDataSource("live");
     }
@@ -140,7 +142,7 @@ export function useIssues({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "issues" },
         (payload) => {
-          const inserted = payload.new as Issue;
+          const inserted = normalizeIssue(payload.new as Issue);
           setIssues((current) => [inserted, ...current]);
           setNewIssue(inserted);
           setRealtimeVersion((v) => v + 1);
@@ -151,7 +153,8 @@ export function useIssues({
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "issues" },
         (payload) => {
-          const updated = payload.new as Partial<Issue> & { id: string };
+          const raw = payload.new as Partial<Issue> & { id: string };
+          const updated = raw.status ? { ...raw, status: canonicalStatus(raw.status) } : raw;
           setIssues((current) =>
             current.map((item) => {
               if (item.id === updated.id) {

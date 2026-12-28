@@ -38,7 +38,7 @@ export function RequireRole({ roles, children }: { roles: AppRole[]; children: R
           <h1 className="text-lg font-bold">This area needs another role</h1>
           <p className="text-sm text-muted-foreground">
             You are signed in as {auth.user.email} ({ROLE_LABELS[auth.role ?? "resident"]}). This page is for{" "}
-            {roles.map((role) => ROLE_LABELS[role].toLowerCase()).join(" or ")} accounts. A planner can change your role.
+            {roles.map((role) => ROLE_LABELS[role].toLowerCase()).join(" or ")} accounts. An admin can change your role.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={() => window.location.assign("/app")}>Open the resident app</Button>

@@ -25,17 +25,52 @@ KiliPlanner is a civic infrastructure reporting platform, now set up for
 6. **Old rows.** Reports outside the estate (from the Kilimani pilot) are
    hidden in the app and flagged by `issues.inside_estate = false`. Decide
    whether to archive or delete them.
+7. **Estate lock, analysis and exports.** Run
+   `sql/migrations/20261228_estate_lock_analysis_export.sql` after the
+   launch migration. From then on reports go in only through
+   `submit_report()`: a signed-in account, a pin inside the estate wall, and
+   the reporter's own GPS in or within 150 m of the estate (change it in
+   `estate_settings`). Every report is analysed into `report_analysis`.
+8. **Google Sheets export (optional).** See "Google Sheets export" below.
+   CSV download and "Copy for Sheets" work without it.
+
+### Google Sheets export
+
+The council desk and the admin console ("Insights & export") can write the
+analysed reports into one Google Sheet. The key stays on the server.
+
+1. In Google Cloud, create a project (or use one), enable the **Google
+   Sheets API**, and create a **service account**. Under Keys, add a JSON key
+   and download it.
+2. Create the Google Sheet the estate will use. Share it with the service
+   account's email (it ends in `iam.gserviceaccount.com`) as **Editor**.
+3. In Supabase: Edge Functions -> Secrets, add
+   `GOOGLE_SERVICE_ACCOUNT_JSON` (the whole JSON file) and
+   `GOOGLE_SHEETS_ID` (the part of the sheet URL between `/d/` and `/edit`).
+   Optionally `ALLOWED_ORIGINS`, e.g. `https://kiliplanner1.vercel.app`.
+4. Deploy: `supabase functions deploy export-to-sheets`.
+
+Each export rewrites two tabs, **Reports** (one row per report with its
+priority, nearest gate, likely duplicate, keywords and council notes) and
+**Summary** (counts by status, kind, gate and priority). Reporter names,
+emails and GPS are never exported. Cells are written as plain text, so a
+description that starts with `=` cannot run as a formula.
 
 ### Roles
 
-| Role | Who | Can open |
-| --- | --- | --- |
-| resident | anyone who signs up (default) | resident app, My reports |
-| official | estate or county staff | `/officials` |
-| admin | planners | `/planner`, `/officials`, role changes |
+The app shows three roles. The stored names (in `app_metadata.role`) stay
+as they were.
 
-Roles are read only from `app_metadata` (server-controlled). The same role
-is enforced by row-level security in the database.
+| Shown as | Stored as | Who | Starts on | Can do |
+| --- | --- | --- | --- | --- |
+| Reporter | `resident` | anyone who signs up (default) | `/app` | report from inside the estate, back and comment, edit or delete own report while unverified |
+| Council | `official` | county or estate staff | `/officials` | change status one step at a time, add notes, take or assign reports, insights, CSV / Sheets export. Cannot rewrite a report |
+| Admin | `admin` | estate admins | `/planner` | everything council can do, any status, delete, roles (`/planner/roles`), settings |
+
+Roles are read only from `app_metadata` (server-controlled). The database
+enforces the same rules: row-level security, `transition_report_state()`,
+and the `guard_issue_update` trigger. `set_user_role()` accepts `reporter`,
+`council` or `admin`.
 
 ### Estate boundary
 
@@ -180,9 +215,10 @@ a service-role key to the browser.
 - `/planner/issues` - planner issue management
 - `/planner/issues/:id` - planner issue details
 - `/planner/analytics` - planner analytics
-- `/planner/reports` - CSV export
+- `/planner/reports` - insights from the stored analysis, CSV and Google Sheets export
+- `/planner/roles` - roles and access
 - `/planner/settings` - planner preferences
-- `/officials` - official workstation
+- `/officials` - council desk (reports to work, insights and export, alerts)
 
 ## Database Notes
 
@@ -228,4 +264,6 @@ npm run dev
 npm run build
 npm run preview
 npm run lint
+npm run test:sheets   # Google Sheets helpers (token signing, formula-safe cells)
+npm run test:sql      # estate lock and roles, against a local PostgreSQL 16
 ```
