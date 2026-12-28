@@ -6,6 +6,40 @@ import MapView from "../../components/MapView";
 import { navigateToPlanner } from "../lib/plannerAccess";
 import { updateAdminIssueStatus } from "../lib/adminQueries";
 import { recordConsoleActivity } from "../lib/auditLog";
+import { isSupabaseConfigured, supabase } from "../../lib/supabaseClient";
+
+type Contact = { reporter_name: string | null; reporter_email: string | null };
+
+/**
+ * Reporter contact details live in issue_contacts, which only officials and
+ * admins can read (see sql/migrations/20261228_nyayo_launch.sql). Older rows
+ * may still carry them on the issue itself.
+ */
+function useReporterContact(issue?: Issue): Contact | null {
+  const [contact, setContact] = useState<Contact | null>(null);
+  useEffect(() => {
+    setContact(null);
+    if (!issue) return;
+    if (issue.reporter_name || issue.reporter_email) {
+      setContact({ reporter_name: issue.reporter_name, reporter_email: issue.reporter_email });
+      return;
+    }
+    if (!isSupabaseConfigured || String(issue.id).startsWith("sample-")) return;
+    let active = true;
+    supabase
+      .from("issue_contacts")
+      .select("reporter_name, reporter_email")
+      .eq("issue_id", issue.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data) setContact(data as Contact);
+      });
+    return () => {
+      active = false;
+    };
+  }, [issue]);
+  return contact;
+}
 
 export default function AdminIssueDetails({ issue }: { issue?: Issue }) {
   const [status, setStatus] = useState<IssueStatus>(
@@ -14,6 +48,7 @@ export default function AdminIssueDetails({ issue }: { issue?: Issue }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
+  const contact = useReporterContact(issue);
 
   useEffect(() => {
     setStatus(issue?.status ?? "UNVERIFIED");
@@ -235,19 +270,20 @@ export default function AdminIssueDetails({ issue }: { issue?: Issue }) {
         )}
       </section>
 
-      {issue.reporter_name || issue.reporter_email ? (
+      {contact && (contact.reporter_name || contact.reporter_email) ? (
         <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
           <h3 className="text-lg font-semibold text-foreground">
             Reporter information
           </h3>
-          {issue.reporter_name && (
+          <p className="mt-1 text-xs text-muted-foreground">Only officials and planners can see this.</p>
+          {contact.reporter_name && (
             <p className="mt-3 text-sm text-foreground">
-              Name: {issue.reporter_name}
+              Name: {contact.reporter_name}
             </p>
           )}
-          {issue.reporter_email && (
+          {contact.reporter_email && (
             <p className="mt-1 text-sm text-foreground">
-              Email: {issue.reporter_email}
+              Email: {contact.reporter_email}
             </p>
           )}
         </section>

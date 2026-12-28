@@ -1,4 +1,5 @@
 import { DifferenceSection } from "./components/DifferenceSection";
+import { EstateSection } from "./components/EstateSection";
 import { Hero } from "./components/Hero";
 import { HowItWorks } from "./components/HowItWorks";
 import { LandingCta } from "./components/LandingCta";
@@ -21,6 +22,7 @@ export default function LandingPage() {
 
       <main id="main">
         <Hero />
+        <EstateSection />
         <WhatSection />
         <WhySection />
         <HowItWorks />

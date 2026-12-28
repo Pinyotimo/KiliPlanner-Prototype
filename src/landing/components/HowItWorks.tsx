@@ -80,7 +80,7 @@ const ROLES: {
     href: "/planner",
     hrefLabel: "Planner console",
     points: [
-      "Triage the live ward map, search and filter",
+      "Triage the live estate map, search and filter",
       "Assign work and update status in one place",
       "Read trends, category counts and hotspots",
       "Export the list for the day and hand it over",

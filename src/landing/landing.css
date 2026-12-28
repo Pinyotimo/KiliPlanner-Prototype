@@ -154,3 +154,18 @@
     animation: none !important;
   }
 }
+
+/* Estate outline draws itself once; pins breathe gently. */
+@keyframes lp-draw {
+  from { stroke-dasharray: 2400; stroke-dashoffset: 2400; }
+  to { stroke-dasharray: 2400; stroke-dashoffset: 0; }
+}
+@keyframes lp-pin-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.lp-boundary { animation: lp-draw 2.2s ease-out both; }
+.lp-pin > circle:first-child { transform-box: fill-box; transform-origin: center; animation: lp-pin-breathe 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-boundary, .lp-pin > circle:first-child { animation: none; }
+}

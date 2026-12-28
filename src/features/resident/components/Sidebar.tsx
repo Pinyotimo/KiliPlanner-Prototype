@@ -7,7 +7,13 @@ import {
   Info,
   X,
   Home,
+  UserRound,
+  LayoutDashboard,
+  ClipboardList,
+  LogIn,
+  FlaskConical,
 } from "lucide-react";
+import { ROLE_LABELS, roleAllows, useAuth } from "@/auth/AuthProvider";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -16,6 +22,7 @@ import { cn } from "@/lib/utils";
 export type NavTab =
   | "map"
   | "feed"
+  | "mine"
   | "analytics"
   | "notifications"
   | "about";
@@ -27,6 +34,8 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   openCount?: number;
   resolvedCount?: number;
+  /** True while sample reports are on screen. */
+  showingSample?: boolean;
 }
 
 /**
@@ -65,7 +74,9 @@ export default function Sidebar({
   onSelectTab,
   openCount = 0,
   resolvedCount = 0,
+  showingSample = false,
 }: SidebarProps) {
+  const auth = useAuth();
   const asideRef = useRef<HTMLElement>(null);
   const isDocked = useMediaQuery("(min-width: 768px)");
   const offCanvas = !isDocked && !isOpen;
@@ -101,11 +112,12 @@ export default function Sidebar({
     icon: LucideIcon;
     count: number;
   }[] = [
-    { id: "map", label: "Map View", icon: Map, count: 0 },
-    { id: "feed", label: "Issue Feed", icon: LayoutList, count: openCount },
-    { id: "analytics", label: "Analytics", icon: BarChart3, count: 0 },
-    { id: "notifications", label: "Notifications", icon: Bell, count: 0 },
-    { id: "about", label: "About App", icon: Info, count: 0 },
+    { id: "feed", label: "Community feed", icon: LayoutList, count: openCount },
+    { id: "map", label: "Estate map", icon: Map, count: 0 },
+    { id: "mine", label: "My reports", icon: UserRound, count: 0 },
+    { id: "analytics", label: "Insights", icon: BarChart3, count: 0 },
+    { id: "notifications", label: "Alerts", icon: Bell, count: 0 },
+    { id: "about", label: "About", icon: Info, count: 0 },
   ];
 
   const itemClass = cn(
@@ -156,8 +168,9 @@ export default function Sidebar({
               KiliPlanner
             </p>
             <p className="mt-0.5 truncate text-lg font-semibold tracking-tight">
-              Community Map
+              Nyayo Estate
             </p>
+            <p className="text-[11px] text-inverse-muted">Embakasi, Nairobi</p>
           </a>
           <Button
             variant="ghost"
@@ -219,19 +232,57 @@ export default function Sidebar({
           })}
         </nav>
 
-        {/* Resolved summary */}
-        <div className="px-3 pb-3">
+        {/* Estate progress */}
+        <div className="space-y-2 px-3 pb-3">
+          {showingSample && (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] leading-snug text-inverse-foreground">
+              <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Showing sample reports. Live data could not be reached.
+            </div>
+          )}
           <div className="rounded-lg border border-inverse-border bg-inverse-raised px-3 py-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
-              Ward progress
+              Estate progress
             </p>
             <p className="mt-1 text-sm font-semibold tabular-nums">
-              {resolvedCount} resolved
-              <span className="mx-1.5 text-inverse-muted">/</span>
-              {openCount + resolvedCount} total
+              {resolvedCount} fixed
+              <span className="mx-1.5 text-inverse-muted">of</span>
+              {openCount + resolvedCount} reports
             </p>
+            <div
+              className="mt-2 h-1.5 overflow-hidden rounded-full bg-inverse-border"
+              role="progressbar"
+              aria-label="Share of reports fixed"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={openCount + resolvedCount ? Math.round((resolvedCount / (openCount + resolvedCount)) * 100) : 0}
+            >
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${openCount + resolvedCount ? (resolvedCount / (openCount + resolvedCount)) * 100 : 0}%` }}
+              />
+            </div>
           </div>
         </div>
+
+        {/* Staff consoles, shown only to the roles that can open them */}
+        {roleAllows(auth.role, ["official"]) && (
+          <div className="space-y-1 border-t border-inverse-border px-3 py-3">
+            <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-inverse-muted">
+              Staff
+            </p>
+            <a href="/officials" className={itemClass}>
+              <ClipboardList className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
+              <span className="truncate">Officials desk</span>
+            </a>
+            {roleAllows(auth.role, ["admin"]) && (
+              <a href="/planner" className={itemClass}>
+                <LayoutDashboard className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
+                <span className="truncate">Planner console</span>
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Elsewhere - the public front door, where a role is chosen */}
         <div className="space-y-1 border-t border-inverse-border px-3 py-3">
@@ -258,9 +309,34 @@ export default function Sidebar({
           })}
         </div>
 
-        {/* Footer */}
-        <div className="border-t border-inverse-border px-4 py-3 text-[11px] text-inverse-muted">
-          Kilimani Civic Platform © 2026
+        {/* Account */}
+        <div className="border-t border-inverse-border px-3 py-3">
+          {auth.user ? (
+            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                {(auth.displayName ?? "?").charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{auth.displayName}</span>
+                <span className="block truncate text-[11px] text-inverse-muted">{ROLE_LABELS[auth.role ?? "resident"]}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => auth.signOut()}
+                className="rounded-md px-2 py-1 text-[11px] font-semibold text-inverse-muted hover:bg-inverse-raised hover:text-inverse-foreground"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <a href="/login?next=%2Fapp" className={itemClass}>
+              <LogIn className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
+              <span className="truncate">Sign in or create an account</span>
+            </a>
+          )}
+          <p className="mt-2 px-2 text-[10px] leading-snug text-inverse-muted">
+            KiliPlanner for Nyayo Estate. Boundary &copy; OpenStreetMap contributors.
+          </p>
         </div>
       </aside>
 

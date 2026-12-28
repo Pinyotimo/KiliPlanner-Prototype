@@ -207,7 +207,7 @@ export default function OfficialSidebar({
         </nav>
 
         <div className="border-t border-inverse-border px-4 py-3 text-[11px] text-inverse-muted">
-          Kilimani Civic Platform © 2026
+          KiliPlanner · Nyayo Estate
         </div>
       </aside>
     </>

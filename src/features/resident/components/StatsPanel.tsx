@@ -51,6 +51,7 @@ import {
 import { Badge } from "../../../components/ui/badge";
 import { useChartTokens } from "../../../lib/chartTheme";
 import { cn } from "@/lib/utils";
+import { GateBreakdownCard } from "@/components/GateBreakdown";
 
 interface StatsPanelProps {
   issues: Issue[];
@@ -130,7 +131,7 @@ export default function StatsPanel({
   return (
     <div className="w-full flex-1 space-y-6 text-foreground">
       {/* ------------------------------------------------------------- KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile
           label="New in 24h"
           value={last24hCount}
@@ -598,6 +599,8 @@ export default function StatsPanel({
         </Card>
       </div>
 
+      <GateBreakdownCard issues={issues} />
+
       {/* ------------------------------------------- category performance */}
       <div className="space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -788,7 +791,7 @@ function StatTile({
   tone?: "default" | "success";
 }) {
   return (
-    <Card className="gap-0 py-4 transition-shadow hover:shadow-lifted">
+    <Card className="gap-0 py-2 transition-shadow hover:shadow-lifted sm:py-4">
       <CardHeader className="p-4 pb-1">
         <CardTitle className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="truncate">{label}</span>
@@ -806,7 +809,7 @@ function StatTile({
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 pt-1">
-        <div className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+        <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
           {value}
         </div>
         <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>

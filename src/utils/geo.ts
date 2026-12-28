@@ -24,11 +24,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string> 
   try {
     const response = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
-      {
-        headers: {
-          "User-Agent": "KilimaniWardApp/1.0",
-        },
-      }
+      { headers: { "Accept-Language": "en" } }
     );
 
     if (!response.ok) return "";
@@ -39,7 +35,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string> 
     if (!addr) return data.display_name || "";
 
     const road = addr.road || addr.pedestrian || addr.footway || "";
-    const suburb = addr.suburb || addr.neighbourhood || addr.quarter || "Kilimani";
+    const suburb = addr.suburb || addr.neighbourhood || addr.quarter || "Nyayo Estate";
 
     if (road && suburb) {
       return `${road}, ${suburb}`;

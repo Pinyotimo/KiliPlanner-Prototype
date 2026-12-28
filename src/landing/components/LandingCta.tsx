@@ -23,7 +23,7 @@ export function LandingCta() {
           <div className="relative flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
-                See what the ward has already reported.
+                See what the estate has already reported.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-muted-foreground">
                 The live map is open to everyone. Pin a problem, add what you

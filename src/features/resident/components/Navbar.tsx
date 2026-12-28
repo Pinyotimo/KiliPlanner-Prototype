@@ -1,6 +1,7 @@
 import { Menu, Plus, MapPin, Bell } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { ThemeSwitcher } from "../../../theme/ThemeSwitcher";
+import { AccountMenu } from "@/auth/AccountMenu";
 
 interface NavbarProps {
   onOpenSidebar: () => void;
@@ -17,7 +18,7 @@ export default function Navbar({
 }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
-      <div className="flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
+      <div className="flex h-16 w-full items-center justify-between gap-3 px-4 md:px-6">
         {/* Left: mobile menu + brand */}
         <div className="flex min-w-0 items-center gap-2">
           <Button
@@ -38,8 +39,8 @@ export default function Navbar({
               <span className="truncate text-base font-bold tracking-tight text-foreground">
                 KiliPlanner
               </span>
-              <span className="mt-0.5 hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground sm:block">
-                Kilimani Ward
+              <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Nyayo Estate
               </span>
             </span>
           </a>
@@ -69,11 +70,12 @@ export default function Navbar({
             )}
           </Button>
 
-          <Button onClick={onReportClick} size="sm" className="h-9 px-3 sm:px-4">
-            <Plus className="h-4 w-4 stroke-[3]" />
-            <span className="hidden sm:inline">Report Issue</span>
-            <span className="sm:hidden">Report</span>
+          <Button onClick={onReportClick} size="sm" className="hidden h-9 px-4 md:inline-flex">
+            <Plus className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+            Report a problem
           </Button>
+
+          <AccountMenu />
         </div>
       </div>
     </header>

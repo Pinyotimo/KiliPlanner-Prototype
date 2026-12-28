@@ -15,7 +15,6 @@ import AdminStatus from "./AdminStatus";
 import { useIssues } from "../../features/resident/hooks/useIssues";
 import { getPlannerSettings } from "../lib/plannerSettings";
 import { canonicalStatusFilter, type PlannerStatusFilter } from "../lib/plannerStatus";
-import PlannerLogin from "./PlannerLogin";
 import PageSkeleton from "../../components/PageSkeleton";
 import {
   getPlannerNotificationIds,
@@ -57,7 +56,12 @@ export default function PlannerConsole() {
         Checking planner access...
       </div>
     );
-  if (!session || authState.state !== "ADMIN") return <PlannerLogin />;
+  // The route is wrapped in <RequireRole roles={["admin"]}> in App.tsx; this
+  // second check keeps the console closed if it is ever mounted elsewhere.
+  if (!session || authState.state !== "ADMIN") {
+    window.location.replace("/login?next=%2Fplanner");
+    return null;
+  }
 
   return (
     <AuthenticatedPlannerConsole pathname={pathname} search={search} />
@@ -85,6 +89,8 @@ function AuthenticatedPlannerConsole({
     error,
     refreshing,
     refresh,
+    dataSource,
+    outsideEstateCount,
   } = useIssues({ realtimeEnabled: settings.refreshBehavior === "realtime" });
   const [searchTerm, setSearchTerm] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
@@ -236,6 +242,22 @@ function AuthenticatedPlannerConsole({
         onNotificationsRead={markNotificationsRead}
         onNotificationRead={markNotificationRead}
       >
+        {(dataSource === "sample" || outsideEstateCount > 0) && (
+          <div role="status" className="mb-4 space-y-1 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+            {dataSource === "sample" && (
+              <p>
+                <strong>Sample data.</strong> The live database could not be reached, so these are example reports, not real ones.
+              </p>
+            )}
+            {outsideEstateCount > 0 && (
+              <p>
+                <strong>{outsideEstateCount} older {outsideEstateCount === 1 ? "report is" : "reports are"} outside Nyayo Estate</strong> (for
+                example from the earlier Kilimani pilot) and {outsideEstateCount === 1 ? "is" : "are"} hidden from every view. Review them in the
+                database before launch.
+              </p>
+            )}
+          </div>
+        )}
         {page}
       </AdminLayout>
       {notification && (

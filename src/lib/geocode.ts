@@ -1,4 +1,5 @@
 import { NYAYO_GATES } from "../data/nyayoLandmarks";
+import { NYAYO_EXTENT } from "../data/nyayoEstateBoundary";
 
 export interface GeocodeResult {
   lat: number;
@@ -9,7 +10,12 @@ export interface GeocodeResult {
 /**
  * Bounding box for Nyayo Estate, Embakasi (min_lon, min_lat, max_lon, max_lat)
  */
-const NYAYO_VIEWBOX = "36.8950,-1.3220,36.9250,-1.3000";
+const NYAYO_VIEWBOX = [
+  NYAYO_EXTENT[0][1] - 0.002,
+  NYAYO_EXTENT[0][0] - 0.002,
+  NYAYO_EXTENT[1][1] + 0.002,
+  NYAYO_EXTENT[1][0] + 0.002,
+].join(",");
 
 /**
  * Forward-geocodes text queries to coordinates, bounded strictly to Nyayo Estate.
@@ -23,14 +29,12 @@ export async function forwardGeocode(query: string): Promise<GeocodeResult[]> {
   // 1. Instant local search match against known Nyayo Estate Gates
   for (const gate of NYAYO_GATES) {
     if (
-      gate.name.toLowerCase().includes(cleanQuery) ||
-      gate.description.toLowerCase().includes(cleanQuery) ||
-      gate.phasesServed.toLowerCase().includes(cleanQuery)
+      gate.name.toLowerCase().includes(cleanQuery)
     ) {
       results.push({
         lat: gate.position[0],
         lng: gate.position[1],
-        displayName: `${gate.name} (${gate.phasesServed}) — Nyayo Estate`,
+        displayName: `${gate.name}, Nyayo Estate`,
       });
     }
   }
@@ -48,7 +52,6 @@ export async function forwardGeocode(query: string): Promise<GeocodeResult[]> {
     const response = await fetch(url, {
       headers: {
         "Accept-Language": "en",
-        "User-Agent": "NyayoCommunityApp/1.0 (contact@nyayoestate.co.ke)",
       },
     });
 

@@ -1,8 +1,10 @@
 import { MapPin } from "lucide-react";
 import { ThemeSwitcher } from "../../theme/ThemeSwitcher";
 import { ActionLink } from "./ActionLink";
+import { AccountMenu } from "@/auth/AccountMenu";
 
 const LINKS = [
+  { href: "#estate", label: "The estate" },
   { href: "#what", label: "What it is" },
   { href: "#why", label: "Why" },
   { href: "#how", label: "How it works" },
@@ -22,7 +24,7 @@ export function LandingNav() {
               KiliPlanner
             </span>
             <span className="mt-0.5 hidden text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase sm:block">
-              Kilimani Ward
+              Nyayo Estate
             </span>
           </span>
         </a>
@@ -47,6 +49,7 @@ export function LandingNav() {
           <ActionLink href="/app" size="sm" className="hidden sm:inline-flex">
             Open the app
           </ActionLink>
+          <AccountMenu compact />
         </div>
       </div>
     </header>

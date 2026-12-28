@@ -40,6 +40,7 @@ import {
 import { Field } from "./report/Field";
 import { PhotoSlot } from "./report/PhotoSlot";
 import { ReviewSummary } from "./report/ReviewSummary";
+import { useAuth } from "@/auth/AuthProvider";
 
 /**
  * The resident-facing report wizard.
@@ -81,6 +82,7 @@ export default function ReportForm({
   onClose,
   onSubmitted,
 }: ReportFormProps) {
+  const { user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [geocoding, setGeocoding] = useState(true);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -405,13 +407,16 @@ export default function ReportForm({
       reporter_email: data.reporterEmail?.trim() || null,
       photo_base64: data.photoBase64 || null,
       photo_base64_second: data.photoBase64Second || null,
-      status: "open",
+      status: "UNVERIFIED",
       upvotes: 1,
       is_security_alert: isSecurityReport,
       // The resident picks this. The form never guesses a time on a safety
       // record, so there is no fallback value here.
       unsafe_time: isSecurityReport ? data.unsafeTime || null : null,
       device_id: deviceId,
+      // Links the report to a signed-in resident so it shows under
+      // "My reports" on any device. Anonymous reports stay anonymous.
+      ...(user ? { user_id: user.id } : {}),
     };
 
     const { data: newIssue, error } = await supabase

@@ -291,7 +291,7 @@ export default function AdminSidebar({
               © 26
             </span>
           ) : (
-            "Kilimani Civic Platform © 2026"
+            "KiliPlanner · Nyayo Estate"
           )}
         </div>
       </aside>

@@ -10,7 +10,15 @@ import {
   Building2,
   Timer,
   Loader2,
+  DoorOpen,
+  Map as MapIcon,
+  FlaskConical,
 } from "lucide-react";
+import { CATEGORY_LABELS } from "../../../types/issue";
+import { nearestGate } from "../../../data/nyayoLandmarks";
+import { isSampleIssue } from "../../../data/sampleIssues";
+import { relativeTime } from "@/lib/relativeTime";
+import { useAuth } from "@/auth/AuthProvider";
 import type { Issue } from "../../../types/issue";
 import { CATEGORY_COLORS, CATEGORY_SHORT_LABELS } from "../../../types/issue";
 import { deleteIssue } from "../lib/deleteIssue";
@@ -28,10 +36,15 @@ interface IssueCardProps {
   isTargeted: boolean;
   onUpdate?: (issueId: string, updates: Partial<Issue>) => Promise<void>;
   onDelete?: (issueId: string) => Promise<void>;
+  /** Open the map centred on this report. */
+  onShowOnMap?: (issue: Issue) => void;
 }
 
 export const IssueCard = memo(
-  ({ issue, isTargeted, onUpdate, onDelete }: IssueCardProps) => {
+  ({ issue, isTargeted, onUpdate, onDelete, onShowOnMap }: IssueCardProps) => {
+    const { user } = useAuth();
+    const sample = isSampleIssue(issue);
+    const gate = nearestGate(issue.lat, issue.lng);
     const [upvoting, setUpvoting] = useState(false);
     const [localUpvotes, setLocalUpvotes] = useState<number | null>(null);
     const [isOwner, setIsOwner] = useState(false);
@@ -58,15 +71,19 @@ export const IssueCard = memo(
       const myIds: string[] = JSON.parse(
         localStorage.getItem("kili_my_issue_ids") || "[]",
       );
-      if (myIds.includes(String(issue.id))) setIsOwner(true);
-    }, [issue]);
+      setIsOwner(
+        !sample &&
+          (myIds.includes(String(issue.id)) ||
+            Boolean(user && issue.user_id && issue.user_id === user.id)),
+      );
+    }, [issue, user, sample]);
 
     async function handleUpvote() {
       if (upvoting) return;
       setUpvoting(true);
       setLocalUpvotes(displayUpvotes + 1);
       try {
-        await upvoteIssue(issue.id);
+        if (!sample) await upvoteIssue(issue.id);
       } catch {
         setLocalUpvotes(displayUpvotes);
       } finally {
@@ -127,30 +144,30 @@ export const IssueCard = memo(
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-sm font-semibold text-foreground">
-                  {issue.is_verified_resident
-                    ? "Verified Resident"
-                    : "Community Member"}
-                </span>
-                {issue.is_verified_resident && (
-                  <BadgeCheck className="h-3.5 w-3.5 text-primary" />
+                <h3 className="text-[15px] font-semibold leading-tight text-foreground">
+                  {CATEGORY_LABELS[issue.category]}
+                </h3>
+                {sample && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                    <FlaskConical className="h-3 w-3" aria-hidden="true" />
+                    Sample
+                  </span>
                 )}
-                <span className="text-xs text-muted-foreground">
-                  {CATEGORY_SHORT_LABELS[issue.category]}
-                </span>
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>
-                  {new Date(issue.created_at).toLocaleDateString("en-KE", {
-                    month: "short",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  {issue.is_verified_resident ? "Verified resident" : "Resident"}
+                  {issue.is_verified_resident && (
+                    <BadgeCheck className="h-3.5 w-3.5 text-primary" aria-label="verified" />
+                  )}
                 </span>
+                <span aria-hidden="true">·</span>
+                <time dateTime={issue.created_at} title={new Date(issue.created_at).toLocaleString("en-KE")}>
+                  {relativeTime(issue.created_at)}
+                </time>
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
                     statusConfig.color,
                   )}
                 >
@@ -196,11 +213,11 @@ export const IssueCard = memo(
 
         {/* Priority banners */}
         {isSecurity && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-xs font-bold text-destructive-foreground">
-            <ShieldAlert className="h-4 w-4" />
+          <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              TOP PRIORITY SAFETY ALERT
-              {issue.unsafe_time ? ` — Unsafe: ${issue.unsafe_time}` : ""}
+              Safety alert: neighbours nearby were notified
+              {issue.unsafe_time ? `. Unsafe time: ${issue.unsafe_time}` : ""}
             </span>
           </div>
         )}
@@ -239,11 +256,20 @@ export const IssueCard = memo(
           />
         ) : (
           <div className="space-y-3 pl-2">
-            <div className="flex w-fit items-center gap-1 rounded-md bg-accent/60 px-2 py-1 text-xs font-medium text-accent-foreground">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {issue.address || `${issue.lat.toFixed(4)}, ${issue.lng.toFixed(4)}`}
-                {issue.sub_detail ? ` — ${issue.sub_detail}` : ""}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-accent/60 px-2 py-1 text-xs font-medium text-accent-foreground">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {issue.address || `${issue.lat.toFixed(4)}, ${issue.lng.toFixed(4)}`}
+                  {issue.sub_detail ? `, ${issue.sub_detail}` : ""}
+                </span>
+              </span>
+              <span
+                className="flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+                title="Closest mapped gate, as the crow flies"
+              >
+                <DoorOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Near {gate.gate.name} · {Math.round(gate.metres / 10) * 10} m
               </span>
             </div>
 
@@ -278,16 +304,17 @@ export const IssueCard = memo(
 
         {/* Footer */}
         <div className="mt-4 border-t border-border pt-3 pl-2">
-          <div className="mb-2 flex items-center gap-4">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleUpvote}
               disabled={upvoting}
+              aria-label={`Support this report, ${displayUpvotes} so far`}
               className={cn(
-                "flex cursor-pointer items-center gap-1.5 text-sm font-medium transition-colors",
+                "flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
                 localUpvotes !== null
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {upvoting ? (
@@ -300,8 +327,19 @@ export const IssueCard = memo(
                   )}
                 />
               )}
-              <span className="tabular-nums">{displayUpvotes}</span>
+              <span>I see this too</span>
+              <span className="tabular-nums">· {displayUpvotes}</span>
             </button>
+            {onShowOnMap && (
+              <button
+                type="button"
+                onClick={() => onShowOnMap(issue)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <MapIcon className="h-4 w-4" aria-hidden="true" />
+                On the map
+              </button>
+            )}
           </div>
           <CommentSection issueId={issue.id} />
         </div>

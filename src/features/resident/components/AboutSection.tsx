@@ -12,8 +12,8 @@ export default function AboutSection() {
         </div>
 
         <p className="text-sm leading-relaxed text-muted-foreground">
-          KiliPlanner is a civic infrastructure platform designed for Kilimani
-          Ward. It connects residents, planners, and local officials by making
+          KiliPlanner is a civic infrastructure platform for Nyayo Estate,
+          Embakasi. It connects residents, planners, and estate officials by making
           it easier to report, monitor, and follow up on issues affecting the
           community.
         </p>
@@ -32,11 +32,12 @@ export default function AboutSection() {
           <ol className="list-inside list-decimal space-y-1.5 text-muted-foreground">
             <li>
               Open{" "}
-              <span className="font-medium text-foreground">Report Issue</span>{" "}
-              from the navigation.
+              <span className="font-medium text-foreground">Report a problem</span>{" "}
+              (the + button on a phone).
             </li>
             <li>
-              Select or pinpoint the exact location of the problem on the map.
+              Tap the exact spot on the map. Only spots inside the estate
+              boundary are accepted.
             </li>
             <li>
               Choose the appropriate issue category and describe the problem.
@@ -52,9 +53,16 @@ export default function AboutSection() {
         <div className="border-t border-border pt-4">
           <p className="text-xs leading-relaxed text-muted-foreground">
             KiliPlanner helps create a shared, location-based view of
-            infrastructure concerns across Kilimani Ward, supporting better
+            infrastructure concerns across Nyayo Estate, supporting better
             visibility, community participation, and follow-up on reported
             issues.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Estate boundary and gates &copy;{" "}
+            <a className="underline underline-offset-2" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap contributors
+            </a>
+            , ODbL. Satellite imagery &copy; Esri and its partners.
           </p>
         </div>
       </div>
