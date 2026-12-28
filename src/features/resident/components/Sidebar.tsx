@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { pluralize } from "@/lib/plural";
 import { useCollapsedRail } from "@/lib/useCollapsedRail";
 import {
   Map,
@@ -284,7 +285,7 @@ export default function Sidebar({
             <p className="mt-1 text-sm font-semibold tabular-nums">
               {resolvedCount} fixed
               <span className="mx-1.5 text-inverse-muted">of</span>
-              {openCount + resolvedCount} reports
+              {pluralize(openCount + resolvedCount, "report")}
             </p>
             <div
               className="mt-2 h-1.5 overflow-hidden rounded-full bg-inverse-border"

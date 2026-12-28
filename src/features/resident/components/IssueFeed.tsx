@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { sortFeedIssues } from "../lib/feedUtils";
 import { IssuePost } from "./IssuePost";
+import { pluralize } from "@/lib/plural";
 import { cn } from "@/lib/utils";
 
 export type FeedScope = "all" | "mine" | "saved";
@@ -178,10 +179,12 @@ export default function IssueFeed({
               ))}
             </div>
           )}
-          {filters}
-          <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
-            {sortedIssues.length} {sortedIssues.length === 1 ? "report" : "reports"}
-          </p>
+          <div className="flex items-center gap-3">
+            {filters && <div className="min-w-0 flex-1">{filters}</div>}
+            <p className={cn("shrink-0 px-1 text-xs tabular-nums text-muted-foreground", !filters && "flex-1")} aria-live="polite">
+              {pluralize(sortedIssues.length, "report")}
+            </p>
+          </div>
         </section>
       )}
 
