@@ -607,7 +607,7 @@ export default function StatsPanel({
           Category performance
         </h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {categoryAnalytics.map((cat) => {
+          {categoryAnalytics.filter((cat) => cat.count > 0 || selectedCategory === cat.category).map((cat) => {
             const isSelected = selectedCategory === cat.category;
             return (
               <Card
@@ -696,6 +696,16 @@ export default function StatsPanel({
             );
           })}
         </div>
+        {categoryAnalytics.some((cat) => cat.count === 0 && selectedCategory !== cat.category) && (
+          <p className="text-xs text-muted-foreground">
+            No reports yet:{" "}
+            {categoryAnalytics
+              .filter((cat) => cat.count === 0 && selectedCategory !== cat.category)
+              .map((cat) => cat.shortName)
+              .join(", ")}
+            .
+          </p>
+        )}
       </div>
 
       {/* ---------------------------------------------- recent reports grid */}

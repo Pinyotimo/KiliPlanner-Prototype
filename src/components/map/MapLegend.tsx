@@ -55,7 +55,7 @@ export function MapLegend({ issues }: { issues: Issue[] }) {
   const total = issues.length;
 
   return (
-    <div className="absolute bottom-3 left-3 z-[1000] w-48">
+    <div className="absolute bottom-10 left-3 z-[1000] w-48 sm:bottom-3">
       <div className="overflow-hidden rounded-xl border border-border bg-card/95 shadow-lifted backdrop-blur-sm">
         <button
           type="button"

@@ -170,28 +170,32 @@ export default function Sidebar({
         )}
         aria-label="Resident navigation"
       >
-        {/* Header - the app's home is /app, the landing page is the root */}
-        <div className={cn("flex min-h-16 items-center justify-between border-b border-inverse-border px-4", collapsed && "flex-col justify-center gap-2 px-2 py-3")}>
-          <a
-            href="/app"
-            title={collapsed ? "KiliPlanner, Nyayo Estate" : undefined}
-            className={cn(
-              "min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse",
-              collapsed && "sr-only",
-            )}
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">
-              KiliPlanner
-            </p>
-            <p className="mt-0.5 truncate text-lg font-semibold tracking-tight">
-              Nyayo Estate
-            </p>
-            <p className="text-[11px] text-inverse-muted">Embakasi, Nairobi</p>
-          </a>
-          {collapsed && (
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true">
-              K
-            </span>
+        {/* Header. On a laptop the top bar already shows the brand, so the
+            rail shows only its fold button; the phone drawer shows the brand. */}
+        <div
+          className={cn(
+            "flex items-center justify-between border-b border-inverse-border px-4",
+            isDocked ? "min-h-11" : "min-h-16",
+            collapsed && "justify-center px-2",
+          )}
+        >
+          {isDocked ? (
+            !collapsed && (
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">Menu</p>
+            )
+          ) : (
+            <a
+              href="/app"
+              className="min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-inverse-muted">
+                KiliPlanner
+              </p>
+              <p className="mt-0.5 truncate text-lg font-semibold tracking-tight">
+                Nyayo Estate
+              </p>
+              <p className="text-[11px] text-inverse-muted">Embakasi, Nairobi</p>
+            </a>
           )}
           <Button
             variant="ghost"
@@ -368,7 +372,7 @@ export default function Sidebar({
           ) : (
             <a href="/login?next=%2Fapp" className={itemClass} title={collapsed ? "Sign in" : undefined}>
               <LogIn className="h-4.5 w-4.5 shrink-0 text-inverse-muted" aria-hidden="true" />
-              <span className={cn("truncate", collapsed && "sr-only")}>Sign in or create an account</span>
+              <span className={cn("truncate", collapsed && "sr-only")}>Sign in or sign up</span>
             </a>
           )}
           {!collapsed && (

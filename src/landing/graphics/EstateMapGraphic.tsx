@@ -85,7 +85,8 @@ export function EstateMapGraphic({ className }: { className?: string }) {
         );
       })}
 
-      <text x={W - 12} y={H - 12} textAnchor="end" fontSize="10" fill="var(--muted-foreground)">
+      {/* Top left: the floating report card covers the bottom corners. */}
+      <text x={14} y={22} textAnchor="start" fontSize="10" fill="var(--muted-foreground)">
         Boundary © OpenStreetMap contributors (ODbL) · pins are examples
       </text>
     </svg>

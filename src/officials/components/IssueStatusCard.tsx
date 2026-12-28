@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { OfficialIssue, IssueStatus } from "../types/official";
-import { CATEGORY_LABELS } from "../../types/issue";
+import { CATEGORY_LABELS, canonicalStatus } from "../../types/issue";
 import { CategoryIcon } from "../../components/CategoryIcon";
 import { Button } from "../../components/ui/button";
 import { cn } from "@/lib/utils";
@@ -67,7 +67,7 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
   isAdmin = false,
   onUpdateStatus,
 }) => {
-  const currentStatus = (issue.status as IssueStatus) || "UNVERIFIED";
+  const currentStatus = canonicalStatus(issue.status as string);
   const [status, setStatus] = useState<IssueStatus>(currentStatus);
   const verificationStatus = status;
   const [notes, setNotes] = useState(issue.official_notes || "");
@@ -75,7 +75,7 @@ export const IssueStatusCard: React.FC<IssueStatusCardProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const assignedToMe = Boolean(currentUserId && issue.assigned_to === currentUserId);
   const [takeIt, setTakeIt] = useState(assignedToMe);
-  const choices = isAdmin ? ALL_STATUSES : [currentStatus, ...NEXT_STEPS[currentStatus]];
+  const choices = isAdmin ? ALL_STATUSES : [currentStatus, ...(NEXT_STEPS[currentStatus] ?? [])];
 
   const isSecurity = issue.is_security_alert || issue.category === "security";
   const isGreenProject = issue.category === "green_project";

@@ -28,7 +28,34 @@
 -- Role names in the database stay resident / official / admin (PR #25).
 -- The app shows them as Reporter / Council / Admin.
 
--- 0. Settings -----------------------------------------------------------
+-- 0. Legacy statuses -----------------------------------------------------
+-- Pilot rows still say open / in_progress / resolved / closed, so every
+-- counter in the app read 0 for them. Rewrite them to the pipeline statuses.
+-- Green Pin rows keep their status by trigger; this one-off rename is not a
+-- status change, so that trigger is paused around it.
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'green_project_status_immutable') then
+    alter table public.issues disable trigger green_project_status_immutable;
+  end if;
+end $$;
+update public.issues set status = case lower(status)
+    when 'open' then 'UNVERIFIED'
+    when 'pending' then 'UNVERIFIED'
+    when 'in_progress' then 'UNDER_REVIEW'
+    when 'resolved' then 'RESOLVED'
+    when 'closed' then 'RESOLVED'
+    when 'rejected' then 'REJECTED'
+    else upper(status) end
+where status <> upper(status) or lower(status) in ('open', 'pending', 'in_progress', 'closed');
+do $$
+begin
+  if exists (select 1 from pg_trigger where tgname = 'green_project_status_immutable') then
+    alter table public.issues enable trigger green_project_status_immutable;
+  end if;
+end $$;
+
+-- 0b. Settings ----------------------------------------------------------
 create table if not exists public.estate_settings (
   id boolean primary key default true check (id),
   reporter_radius_m numeric not null default 150 check (reporter_radius_m between 0 and 2000),

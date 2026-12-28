@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabaseClient";
 import type { Issue } from "@/types/issue";
 import type { IssueStatus } from "@/types/issue";
+import { normalizeIssue } from "@/types/issue";
 
 /** Every report council can see. The desk splits it into "mine" and the rest. */
 export async function getAssignedIssues(_officialId?: string) {
@@ -14,7 +15,7 @@ export async function getAssignedIssues(_officialId?: string) {
     throw error;
   }
 
-  return data as Issue[];
+  return (data as Issue[]).map(normalizeIssue);
 }
 
 /**

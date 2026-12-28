@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeSwitcher } from "@/theme/ThemeSwitcher";
 import { supabase } from "@/lib/supabaseClient";
+import { cn } from "@/lib/utils";
 import { recordConsoleActivity } from "@/admin/lib/auditLog";
 import { ROLE_HOME, ROLE_LABELS, roleAllows, useAuth, type AppRole } from "./AuthProvider";
 
@@ -25,14 +26,37 @@ function requiredRoleFor(next: string): AppRole | null {
 function Field({
   id,
   label,
+  type,
   ...props
 }: React.ComponentProps<typeof Input> & { id: string; label: string }) {
+  // Passwords get a Show / Hide button: typing a password blind on a phone
+  // keyboard is the most common reason a sign-in fails.
+  const [reveal, setReveal] = useState(false);
+  const isPassword = type === "password";
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
       </label>
-      <Input id={id} {...props} />
+      <div className="relative">
+        <Input
+          id={id}
+          type={isPassword && reveal ? "text" : type}
+          className={cn("h-11 text-base sm:h-10 sm:text-sm", isPassword && "pr-16")}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setReveal((value) => !value)}
+            aria-controls={id}
+            aria-pressed={reveal}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {reveal ? "Hide" : "Show"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -196,7 +220,7 @@ export default function LoginPage() {
               </form>
             ) : (
               <Tabs className="flex! flex-col! gap-2" value={tab} onValueChange={(value) => { setTab(String(value)); setError(null); setInfo(null); }}>
-                <TabsList className="grid! h-auto! w-full! grid-cols-3">
+                <TabsList className="mb-2 grid! h-auto! w-full! grid-cols-3">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
                   <TabsTrigger value="link">Email link</TabsTrigger>
                   <TabsTrigger value="signup" disabled={Boolean(needed)}>New account</TabsTrigger>

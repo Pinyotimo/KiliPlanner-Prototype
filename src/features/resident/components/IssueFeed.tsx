@@ -158,9 +158,6 @@ export default function IssueFeed({
                 </button>
               )}
             </div>
-            <Button onClick={onReportClick} size="sm" className="hidden shrink-0 gap-1.5 md:inline-flex">
-              <Plus className="h-4 w-4 stroke-[3]" aria-hidden="true" /> Report
-            </Button>
           </div>
           {onScopeChange && (
             <div role="tablist" aria-label="Whose reports" className="grid grid-cols-3 border-b border-border">

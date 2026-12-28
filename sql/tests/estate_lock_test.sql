@@ -77,3 +77,6 @@ select * from list_staff_accounts();
 select (transition_report_state((select id from issues where category='waste' limit 1), 'RESOLVED', 'done')).status;
 select status, hours_to_resolve is not null as has_hours from report_analysis a join issues i on i.id=a.issue_id where i.category='waste';
 reset role;
+
+\echo '--- legacy status rows are rewritten by the migration (expect 0 lower-case left)'
+select count(*) as lower_case_left from issues where status <> upper(status);

@@ -377,7 +377,15 @@ function ResidentApp() {
                     onUpdateIssue={handleUpdateIssue}
                     onDeleteIssue={handleDeleteIssue}
                     onShowOnMap={handleShowOnMap}
-                    filters={filterBar}
+                    filters={
+                      <FilterBar
+                        selectedCategory={selectedCategory}
+                        onCategoryChange={setSelectedCategory}
+                        selectedStatus={selectedStatus}
+                        onStatusChange={setSelectedStatus}
+                        hideCategories
+                      />
+                    }
                     scope={scope}
                     onScopeChange={(next) => setViewMode(next === "all" ? "feed" : next)}
                     totals={feedTotals(allIssues)}

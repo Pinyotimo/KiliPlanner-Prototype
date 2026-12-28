@@ -114,7 +114,7 @@ export default function MapView({
 
   const hint =
     mode === "report"
-      ? "Click inside the outlined estate boundary to drop a pin, then drag it to fine-tune."
+      ? "Tap inside the outlined estate boundary to drop a pin, then drag it to fine-tune."
       : "Select a pin to read the report. Use the controls to zoom or switch the base map.";
 
   const body = (

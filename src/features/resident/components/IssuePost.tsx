@@ -246,7 +246,10 @@ export const IssuePost = memo(function IssuePost({
       ) : (
         <>
           {/* Media: square photo carousel, or a coloured text card */}
-          <div className="relative aspect-square w-full select-none bg-muted" onDoubleClick={handleDoubleTap}>
+          <div
+            className={cn("relative w-full touch-manipulation select-none bg-muted", photos.length > 0 ? "aspect-square" : "aspect-[4/3]")}
+            onDoubleClick={handleDoubleTap}
+          >
             {photos.length > 0 ? (
               <div
                 ref={trackRef}
@@ -397,6 +400,15 @@ export const IssuePost = memo(function IssuePost({
             )}
 
             <CommentSection issueId={issue.id} variant="post" open={commentsOpen} onOpenChange={setCommentsOpen} />
+            {!commentsOpen && !sample && (
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(true)}
+                className="block cursor-pointer text-sm text-muted-foreground hover:text-foreground"
+              >
+                Add a comment...
+              </button>
+            )}
 
             <time
               dateTime={issue.created_at}
